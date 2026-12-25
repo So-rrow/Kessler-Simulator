@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { json2satrec, propagate, eciToEcf, gstime } from "satellite-js";
+import { json2satrec, propagate, gstime } from "satellite-js";
 
 const $ = (s) => document.querySelector(s);
 const ER_KM = 6371;
@@ -204,12 +204,13 @@ export class RealOrbitApp {
     object.cacheSeconds=seconds;
     return object.cacheState;
   }
-  toScenePosition(eci,gmst) {
-    const p=eciToEcf(eci,gmst),s=ER_SCENE/ER_KM;
-    return new THREE.Vector3(p.x*s,p.z*s,-p.y*s);
+  toScenePosition(eci) {
+    const s=ER_SCENE/ER_KM;
+    return new THREE.Vector3(eci.x*s,eci.z*s,-eci.y*s);
   }
   updatePositions() {
     const now=this.simulationTime,gmst=gstime(now);
+    this.earth.rotation.y=gmst;
     let valid=0;
     this.records.forEach((r,i)=>{
       const o=i*3;
