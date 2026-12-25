@@ -70,6 +70,29 @@
             </section>
           </aside>
         </div>
+        <section class="panel orbital-lab-panel" id="orbitalLab">
+          <div class="panel-heading compact"><div><span class="section-index">06 / ORBITAL SANDBOX</span><h2>Лаборатория вмешательства</h2></div><span class="lab-live"><i></i> ЕДИНАЯ СЦЕНА</span></div>
+          <p class="panel-description">Выбери два реальных объекта в каталоге или создай сценарный астероид. Изменения и фрагменты остаются в общей орбитальной сцене, пока не сбросишь эксперимент.</p>
+          <div class="lab-grid">
+            <div class="lab-targets">
+              <div class="lab-object-card"><span>ОСНОВНОЙ ОБЪЕКТ</span><strong id="labPrimaryName">Не выбран</strong><small id="labPrimaryMeta">Выбери точку на глобусе или строку каталога</small></div>
+              <div class="lab-object-card"><span>ВТОРАЯ ЦЕЛЬ</span><strong id="labTargetName">Не выбрана</strong><small id="labTargetMeta">Нажми «Выбрать вторую цель», затем выбери другой объект</small></div>
+              <button class="secondary-button" id="labPickTarget" type="button">＋ Выбрать вторую цель</button>
+              <div class="lab-field"><label for="labImpulse">Импульс изменения орбиты <output id="labImpulseValue">25 м/с</output></label><input id="labImpulse" type="range" min="1" max="200" value="25" step="1"></div>
+              <div class="lab-field"><label for="labDirection">Направление импульса</label><select id="labDirection"><option value="along">По направлению движения</option><option value="radial">К Земле / от Земли</option><option value="normal">Поперёк плоскости орбиты</option></select></div>
+              <button class="primary-button" id="labApplyImpulse" type="button" disabled>Изменить орбиту выбранного объекта</button>
+            </div>
+            <div class="lab-actions">
+              <div class="lab-field"><label for="labAsteroidSpeed">Скорость сближения астероида <output id="labAsteroidSpeedValue">200 м/с</output></label><input id="labAsteroidSpeed" type="range" min="50" max="1000" value="200" step="10"></div>
+              <div class="lab-field"><label for="labFragmentCount">Число фрагментов <output id="labFragmentCountValue">32</output></label><input id="labFragmentCount" type="range" min="8" max="80" value="32" step="1"></div>
+              <div class="lab-button-row"><button class="secondary-button" id="labSpawnAsteroid" type="button" disabled>☄ Запустить астероид к объекту</button><button class="secondary-button" id="labCollide" type="button" disabled>✳ Смоделировать столкновение целей</button></div>
+              <button class="outline-button" id="labReset" type="button">Сбросить все вмешательства</button>
+              <div class="lab-readouts"><div><span>СЦЕНАРНЫЕ ОБЪЕКТЫ</span><strong id="labScenarioCount">0</strong></div><div><span>СОБЫТИЯ</span><strong id="labEventCount">0</strong></div><div><span>СОЗДАНО ФРАГМЕНТОВ</span><strong id="labFragmentTotal">0</strong></div></div>
+            </div>
+          </div>
+          <div class="lab-log" id="labEventLog" aria-live="polite"><div class="lab-empty">События эксперимента появятся здесь. Реальные каталоговые объекты не изменяются в источнике данных.</div></div>
+          <p class="lab-disclaimer">Экспериментальные орбиты рассчитываются численным интегрированием двухтельной модели гравитации Земли. Фрагментация — упрощённая сценарная модель с разбросом скоростей, а не сертифицированный прогноз столкновения. Изменения не записываются в каталог CelesTrak.</p>
+        </section>
         <section class="panel real-table-panel">
           <div class="panel-heading compact"><div><span class="section-index">04 / КАТАЛОГ ОБЪЕКТОВ С ОРБИТАЛЬНЫМИ ЭЛЕМЕНТАМИ</span><h2>Поиск спутника</h2></div><span class="chart-unit" id="objectTableCount">—</span></div>
           <div class="real-table-controls"><span class="real-note">Нажми на строку, чтобы выбрать объект и приблизить его на глобусе.</span><input id="objectSearch" type="search" placeholder="Название или NORAD ID…" autocomplete="off"></div>
