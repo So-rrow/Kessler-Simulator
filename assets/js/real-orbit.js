@@ -9,6 +9,23 @@ const DATA_URL = "./data/catalog.json";
 const TEXTURE_URL = "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x5400x2700.jpg";
 const fmt = (n) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(n));
 const num = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
+const MU_EARTH = 398600.4418;
+const addV = (a,b) => ({x:a.x+b.x,y:a.y+b.y,z:a.z+b.z});
+const subV = (a,b) => ({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
+const mulV = (a,k) => ({x:a.x*k,y:a.y*k,z:a.z*k});
+const normV = a => Math.hypot(a.x,a.y,a.z);
+const unitV = a => mulV(a,1/(normV(a)||1));
+function integrateOrbitalState(initial, seconds) {
+  const steps=Math.max(1,Math.ceil(Math.abs(seconds)/300)),dt=seconds/steps;
+  let y=[initial.position.x,initial.position.y,initial.position.z,initial.velocity.x,initial.velocity.y,initial.velocity.z];
+  const deriv=q=>{const r=Math.hypot(q[0],q[1],q[2]),f=-MU_EARTH/(r*r*r);return [q[3],q[4],q[5],q[0]*f,q[1]*f,q[2]*f];};
+  const shifted=(a,b,k)=>a.map((v,i)=>v+b[i]*k);
+  for(let i=0;i<steps;i++){
+    const k1=deriv(y),k2=deriv(shifted(y,k1,dt/2)),k3=deriv(shifted(y,k2,dt/2)),k4=deriv(shifted(y,k3,dt));
+    y=y.map((v,i)=>v+dt*(k1[i]+2*k2[i]+2*k3[i]+k4[i])/6);
+  }
+  return {position:{x:y[0],y:y[1],z:y[2]},velocity:{x:y[3],y:y[4],z:y[5]}};
+}
 
 function altitudeFromMeanMotion(omm) {
   const motion = num(omm.MEAN_MOTION);
@@ -29,6 +46,14 @@ export class RealOrbitApp {
     this.speed = 1;
     this.lastFrameTime = 0;
     this.positionAccumulator = 0;
+    this.selectedRecord = null;
+    this.targetRecord = null;
+    this.selectingTarget = false;
+    this.scenarioObjects = [];
+    this.eventCount = 0;
+    this.fragmentTotal = 0;
+    this.destroyedIds = new Set();
+    this.bindLabControls();
     this.bindTimeControls();
     this.load();
   }
@@ -121,6 +146,12 @@ export class RealOrbitApp {
     geometry.setAttribute("color",new THREE.BufferAttribute(colors,3));
     this.points=new THREE.Points(geometry,new THREE.PointsMaterial({size:0.045,vertexColors:true,sizeAttenuation:true,transparent:true,opacity:0.94}));
     this.points.frustumCulled=false; this.scene.add(this.points);
+    this.scenarioGeometry=new THREE.BufferGeometry();
+    this.scenarioGeometry.setAttribute("position",new THREE.BufferAttribute(new Float32Array(0),3));
+    this.scenarioPoints=new THREE.Points(this.scenarioGeometry,new THREE.PointsMaterial({color:0xffbd69,size:0.075,sizeAttenuation:true}));
+    this.scenarioPoints.frustumCulled=false; this.scene.add(this.scenarioPoints);
+    this.selectionMarker=new THREE.Mesh(new THREE.SphereGeometry(0.085,12,12),new THREE.MeshBasicMaterial({color:0x72f4d2,wireframe:true}));
+    this.selectionMarker.visible=false; this.scene.add(this.selectionMarker);
     this.raycaster=new THREE.Raycaster(); this.pointer=new THREE.Vector2();
     c.addEventListener("click",e=>this.selectPointer(e));
     this.resizeObserver=new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(c);
@@ -138,19 +169,182 @@ export class RealOrbitApp {
     $("#realCatalogNote").textContent="SATCAT: "+fmt(c.satcatRecords)+" записей на орбите · GP/OMM: "+fmt(this.records.length)+" объектов с элементами, пригодными для SGP4.";
     window.dispatchEvent(new Event("orbital-catalog-loaded"));
   }
+  getEciState(record,date=this.simulationTime) {
+    if(record.simState){
+      const seconds=(date-record.simEpoch)/1000;
+      if(record.cacheState && seconds>=record.cacheSeconds && seconds-record.cacheSeconds<21600) record.cacheState=integrateOrbitalState(record.cacheState,seconds-record.cacheSeconds);
+      else record.cacheState=integrateOrbitalState(record.simState,seconds);
+      record.cacheSeconds=seconds;
+      return record.cacheState;
+    }
+    const p=propagate(record.satrec,date);
+    return p?.position&&p?.velocity?{position:p.position,velocity:p.velocity}:null;
+  }
+  getScenarioState(object,date=this.simulationTime) {
+    const seconds=(date-object.epoch)/1000;
+    if(object.cacheState && seconds>=object.cacheSeconds && seconds-object.cacheSeconds<21600) object.cacheState=integrateOrbitalState(object.cacheState,seconds-object.cacheSeconds);
+    else object.cacheState=integrateOrbitalState(object.initialState,seconds);
+    object.cacheSeconds=seconds;
+    return object.cacheState;
+  }
+  toScenePosition(eci,gmst) {
+    const p=eciToEcf(eci,gmst),s=ER_SCENE/ER_KM;
+    return new THREE.Vector3(p.x*s,p.z*s,-p.y*s);
+  }
   updatePositions() {
     const now=this.simulationTime,gmst=gstime(now);
     let valid=0;
     this.records.forEach((r,i)=>{
-      const state=propagate(r.satrec,now);
-      if(!state?.position)return;
-      const p=eciToEcf(state.position,gmst),s=ER_SCENE/ER_KM,o=i*3;
-      this.positions[o]=p.x*s; this.positions[o+1]=p.z*s; this.positions[o+2]=-p.y*s; valid++;
+      const o=i*3;
+      if(this.destroyedIds.has(r.id)){this.positions[o]=this.positions[o+1]=this.positions[o+2]=0;return;}
+      const state=this.getEciState(r,now);
+      if(!state?.position){this.positions[o]=this.positions[o+1]=this.positions[o+2]=0;return;}
+      const p=this.toScenePosition(state.position,gmst);
+      this.positions[o]=p.x;this.positions[o+1]=p.y;this.positions[o+2]=p.z;valid++;
+      if(r===this.selectedRecord){this.selectionMarker.position.copy(p);this.selectionMarker.visible=true;}
     });
     this.points.geometry.attributes.position.needsUpdate=true;
     this.points.geometry.computeBoundingSphere();
-    $("#realPositionCount").textContent=fmt(valid);
+    const visible=[];
+    this.scenarioObjects.forEach(object=>{
+      object.currentState=this.getScenarioState(object,now);
+      const p=this.toScenePosition(object.currentState.position,gmst);
+      visible.push(p.x,p.y,p.z);
+    });
+    this.scenarioGeometry.setAttribute("position",new THREE.BufferAttribute(new Float32Array(visible),3));
+    this.scenarioGeometry.computeBoundingSphere();
+    this.checkScenarioCollisions();
+    $("#realPositionCount").textContent=fmt(valid+this.scenarioObjects.length);
     $("#realPositionTime").textContent=now.toLocaleTimeString("ru-RU");
+    this.updateLabCounters();
+  }
+  bindLabControls() {
+    const el=id=>document.getElementById(id);
+    const impulse=el("labImpulse"),speed=el("labAsteroidSpeed"),fragments=el("labFragmentCount");
+    impulse.addEventListener("input",()=>{el("labImpulseValue").textContent=impulse.value+" м/с";});
+    speed.addEventListener("input",()=>{el("labAsteroidSpeedValue").textContent=speed.value+" м/с";});
+    fragments.addEventListener("input",()=>{el("labFragmentCountValue").textContent=fragments.value;});
+    el("labPickTarget").addEventListener("click",()=>{
+      this.selectingTarget=true;el("labPickTarget").textContent="Выбери вторую цель на глобусе или в каталоге";
+      this.logEvent("Режим выбора второй цели включён.");
+    });
+    el("labApplyImpulse").addEventListener("click",()=>this.applySelectedImpulse(Number(impulse.value),el("labDirection").value));
+    el("labSpawnAsteroid").addEventListener("click",()=>this.spawnAsteroid(Number(speed.value)));
+    el("labCollide").addEventListener("click",()=>this.collideSelectedTargets());
+    el("labReset").addEventListener("click",()=>this.resetScenario());
+  }
+  selectRecord(record) {
+    if(this.selectingTarget){
+      if(record===this.selectedRecord){this.logEvent("Вторая цель должна отличаться от основного объекта.");return;}
+      this.targetRecord=record;this.selectingTarget=false;
+      document.getElementById("labPickTarget").textContent="＋ Выбрать вторую цель";
+      document.getElementById("labTargetName").textContent=record.name;
+      document.getElementById("labTargetMeta").textContent=record.type+" · NORAD "+record.id;
+    } else {
+      this.selectedRecord=record;this.showRecord(record);
+      document.getElementById("labPrimaryName").textContent=record.name;
+      document.getElementById("labPrimaryMeta").textContent=record.type+" · NORAD "+record.id;
+      document.getElementById("labApplyImpulse").disabled=false;
+      document.getElementById("labSpawnAsteroid").disabled=false;
+      this.selectionMarker.visible=true;
+    }
+    document.getElementById("labCollide").disabled=!(this.selectedRecord&&this.targetRecord);
+    const i=this.records.indexOf(record),a=this.points.geometry.attributes.position;
+    if(i>=0){const target=new THREE.Vector3(a.getX(i),a.getY(i),a.getZ(i));this.controls.target.copy(target);this.camera.position.copy(target.clone().normalize().multiplyScalar(7.5));}
+    this.updatePositions();
+  }
+  applySelectedImpulse(mps,direction) {
+    const r=this.selectedRecord;if(!r)return;
+    const state=this.getEciState(r,this.simulationTime);if(!state)return;
+    const radial=unitV(state.position);
+    const cross={x:state.position.y*state.velocity.z-state.position.z*state.velocity.y,y:state.position.z*state.velocity.x-state.position.x*state.velocity.z,z:state.position.x*state.velocity.y-state.position.y*state.velocity.x};
+    const axis=direction==="radial"?radial:direction==="normal"?unitV(cross):unitV(state.velocity);
+    r.simState={position:{...state.position},velocity:addV(state.velocity,mulV(axis,mps/1000))};
+    r.simEpoch=new Date(this.simulationTime);r.cacheState=null;r.cacheSeconds=0;
+    this.logEvent("Изменена орбита "+r.name+": импульс "+mps+" м/с ("+({along:"по движению",radial:"радиально",normal:"поперёк орбиты"})[direction]+").");
+    this.updatePositions();
+  }
+  spawnAsteroid(speedMps) {
+    const target=this.selectedRecord;if(!target)return;
+    const state=this.getEciState(target,this.simulationTime);if(!state)return;
+    const direction=unitV(state.velocity);
+    const initialState={position:addV(state.position,mulV(direction,30)),velocity:addV(state.velocity,mulV(direction,-speedMps/1000))};
+    this.scenarioObjects.push({kind:"asteroid",name:"Сценарный астероид",targetId:target.id,initialState,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:1000,previousPosition:{...initialState.position},previousTargetPosition:{...state.position}});
+    this.logEvent("Создан сценарный астероид. Он движется к "+target.name+"; скорость сближения "+speedMps+" м/с.");
+    this.updatePositions();
+  }
+  collideSelectedTargets() {
+    if(this.selectedRecord&&this.targetRecord)this.triggerCollision(this.selectedRecord,this.targetRecord,null,"Столкновение двух выбранных объектов");
+  }
+  triggerCollision(a,b,impactPosition=null,label="Столкновение") {
+    const sa=a.currentState||this.getEciState(a,this.simulationTime),sb=b.currentState||this.getEciState(b,this.simulationTime);
+    if(!sa||!sb)return;
+    const pos=impactPosition||mulV(addV(sa.position,sb.position),0.5);
+    const velocity=mulV(addV(sa.velocity,sb.velocity),0.5);
+    if(a.id)this.destroyedIds.add(a.id);if(b.id)this.destroyedIds.add(b.id);
+    this.scenarioObjects=this.scenarioObjects.filter(o=>o!==a&&o!==b&&o.targetId!==a.id&&o.targetId!==b.id);
+    const count=Number(document.getElementById("labFragmentCount").value)||32;
+    const seed=Date.now();
+    for(let i=0;i<count;i++){
+      const z=2*((i+0.5)/count)-1,angle=i*2.399963229728653,rad=Math.sqrt(1-z*z);
+      const dir={x:rad*Math.cos(angle),y:rad*Math.sin(angle),z};
+      const dv=(4+((i*37+seed%97)%77))/1000;
+      const state={position:addV(pos,mulV(dir,0.015+(i%7)*0.004)),velocity:addV(velocity,mulV(dir,dv))};
+      this.scenarioObjects.push({kind:"fragment",name:"Фрагмент "+(this.fragmentTotal+i+1),initialState:state,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:Math.max(0.05,20/(i+1))});
+    }
+    this.fragmentTotal+=count;
+    this.logEvent(label+": "+a.name+" × "+b.name+". Создано "+count+" модельных фрагментов.");
+    this.updatePositions();
+  }
+  checkScenarioCollisions() {
+    const asteroids=this.scenarioObjects.filter(o=>o.kind==="asteroid"&&!o.collided);
+    asteroids.forEach(asteroid=>{
+      const target=this.records.find(r=>r.id===asteroid.targetId);
+      if(!target||this.destroyedIds.has(target.id))return;
+      const targetState=this.getEciState(target,this.simulationTime);if(!targetState)return;
+      const rel0=subV(asteroid.previousPosition||asteroid.currentState.position,asteroid.previousTargetPosition||targetState.position);
+      const rel1=subV(asteroid.currentState.position,targetState.position),segment=subV(rel1,rel0);
+      const denom=segment.x**2+segment.y**2+segment.z**2;
+      const t=denom?Math.max(0,Math.min(1,-(rel0.x*segment.x+rel0.y*segment.y+rel0.z*segment.z)/denom)):0;
+      const closest=addV(rel0,mulV(segment,t));
+      const prevTarget=asteroid.previousTargetPosition||targetState.position;
+      asteroid.previousPosition={...asteroid.currentState.position};asteroid.previousTargetPosition={...targetState.position};
+      if(normV(closest)<0.02){
+        const impact=addV(prevTarget,mulV(subV(targetState.position,prevTarget),t));
+        asteroid.collided=true;
+        const synthetic={id:"AST-"+Date.now(),name:asteroid.name,currentState:asteroid.currentState};
+        this.triggerCollision(target,synthetic,impact,"Столкновение астероида");
+      }
+    });
+  }
+  updateLabCounters() {
+    const el=id=>document.getElementById(id);
+    el("labScenarioCount").textContent=String(this.scenarioObjects.length);
+    el("labEventCount").textContent=String(this.eventCount);
+    el("labFragmentTotal").textContent=String(this.fragmentTotal);
+  }
+  logEvent(message) {
+    this.eventCount++;
+    const log=document.getElementById("labEventLog");
+    const empty=log.querySelector(".lab-empty");if(empty)empty.remove();
+    const row=document.createElement("div");row.className="lab-event";
+    const time=document.createElement("time");time.textContent=this.simulationTime.toLocaleTimeString("ru-RU");
+    const text=document.createElement("span");text.textContent=message;
+    row.append(time,text);log.prepend(row);this.updateLabCounters();
+  }
+  resetScenario() {
+    this.scenarioObjects=[];this.destroyedIds.clear();
+    this.records.forEach(r=>{delete r.simState;delete r.simEpoch;delete r.cacheState;delete r.cacheSeconds;});
+    this.selectedRecord=null;this.targetRecord=null;this.selectingTarget=false;this.eventCount=0;this.fragmentTotal=0;
+    this.selectionMarker.visible=false;
+    document.getElementById("labPrimaryName").textContent="Не выбран";
+    document.getElementById("labPrimaryMeta").textContent="Выбери точку на глобусе или строку каталога";
+    document.getElementById("labTargetName").textContent="Не выбрана";
+    document.getElementById("labTargetMeta").textContent="Нажми «Выбрать вторую цель», затем выбери другой объект";
+    document.getElementById("labPickTarget").textContent="＋ Выбрать вторую цель";
+    document.getElementById("labApplyImpulse").disabled=true;document.getElementById("labSpawnAsteroid").disabled=true;document.getElementById("labCollide").disabled=true;
+    document.getElementById("labEventLog").innerHTML='<div class="lab-empty">Эксперимент сброшен. Реальные орбитальные объекты восстановлены.</div>';
+    this.updatePositions();this.updateLabCounters();
   }
   showRecord(r) {
     $("#selectedObject").hidden=false;
@@ -169,7 +363,7 @@ export class RealOrbitApp {
     this.raycaster.params.Points.threshold=0.09;
     this.raycaster.setFromCamera(this.pointer,this.camera);
     const hit=this.raycaster.intersectObject(this.points)[0];
-    if(hit&&this.records[hit.index])this.showRecord(this.records[hit.index]);
+    if(hit&&this.records[hit.index])this.selectRecord(this.records[hit.index]);
   }
   renderTable() {
     const body=$("#objectTableBody"),search=$("#objectSearch");
@@ -180,12 +374,7 @@ export class RealOrbitApp {
       matches.forEach(r=>{
         const tr=document.createElement("tr");
         [r.name,r.id,r.type,r.altitude===null?"—":fmt(r.altitude)+" км"].forEach(v=>{const td=document.createElement("td");td.textContent=v;tr.appendChild(td);});
-        tr.addEventListener("click",()=>{
-          const i=this.records.indexOf(r),a=this.points.geometry.attributes.position;
-          const target=new THREE.Vector3(a.getX(i),a.getY(i),a.getZ(i));
-          this.controls.target.copy(target); this.camera.position.copy(target.clone().normalize().multiplyScalar(7.5));
-          this.showRecord(r);
-        });
+        tr.addEventListener("click",()=>this.selectRecord(r));
         body.appendChild(tr);
       });
       $("#objectTableCount").textContent="Показано "+matches.length+" из "+this.records.length+" объектов с орбитальными элементами";
