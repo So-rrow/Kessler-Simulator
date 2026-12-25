@@ -11,7 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./assets/css/style.css">
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/","satellite-js":"https://cdn.jsdelivr.net/npm/satellite.js@6.0.2/+esm"}}
   </script>
 </head>
 <body>
@@ -26,6 +26,8 @@
     </header>
 
     <main>
+      <nav class="mode-switch" aria-label="Режим работы"><button class="mode-tab active" id="educationTab" type="button">УЧЕБНАЯ МОДЕЛЬ</button><button class="mode-tab" id="realTab" type="button">РЕАЛЬНАЯ ОРБИТА + ПРОГНОЗ</button></nav>
+      <div id="educationMode">
       <section class="hero-row">
         <div><p class="eyebrow">EARTH ORBIT / RESEARCH CONSOLE</p><h1>Будущее орбиты<br><em>в твоих руках.</em></h1></div>
         <p class="hero-copy">Исследуй, как столкновения создают новые обломки, и проверь, какие меры помогают снизить риск каскадного роста космического мусора.</p>
@@ -111,11 +113,71 @@
         </div>
         <p class="research-note">* Значения после знака ± — стандартное отклонение между 30 повторами. Условный индекс модели от 0 до 100, а не вероятность реального столкновения. Результаты предназначены только для сравнения сценариев внутри одной учебной модели.</p>
       </section>
+
+      </div>
+      <section id="realMode" class="real-mode mode-hidden" aria-label="Реальная орбитальная среда">
+        <div class="real-intro">
+          <div><p class="eyebrow">LIVE CATALOG / SGP4 ORBITAL VIEW</p><h2>Реальная околоземная среда</h2><p>Каталогизированные объекты и доступные орбитальные элементы CelesTrak. Положение рассчитывается на текущий момент по модели SGP4.</p></div>
+          <span class="catalog-state" id="catalogState">ЗАГРУЗКА КАТАЛОГА</span>
+        </div>
+        <div class="real-dashboard">
+          <section class="panel real-scene-panel">
+            <div class="panel-heading compact"><div><span class="section-index">01 / РЕАЛЬНЫЕ ОРБИТАЛЬНЫЕ ЭЛЕМЕНТЫ</span><h2>Земля и спутники</h2></div><span class="chart-unit" id="realPositionTime">—</span></div>
+            <div class="real-scene" id="realScene"><div class="real-loading" id="realLoading">ЗАГРУЗКА КАТАЛОГА И РАСЧЁТ ПОЗИЦИЙ…</div></div>
+            <p class="real-note" id="realCatalogNote">Позиции будут рассчитаны после загрузки снимка данных.</p>
+            <div class="real-selected" id="selectedObject" hidden>
+              <h3 id="selectedName">Объект</h3>
+              <dl><dt>Тип</dt><dd id="selectedType">—</dd><dt>NORAD ID</dt><dd id="selectedId">—</dd><dt>Высота</dt><dd id="selectedAltitude">—</dd><dt>Наклонение</dt><dd id="selectedInclination">—</dd><dt>Эпоха элементов</dt><dd id="selectedEpoch">—</dd><dt>Статус</dt><dd id="selectedStatus">—</dd></dl>
+            </div>
+          </section>
+          <aside class="real-side">
+            <section class="panel metrics-panel">
+              <div class="panel-heading compact"><div><span class="section-index">02 / СНИМОК КАТАЛОГА</span><h2>Объекты на орбите</h2></div></div>
+              <div class="real-stat-grid">
+                <div class="real-stat"><span>ЗАПИСИ SATCAT</span><strong id="realTotal">—</strong><small>каталогизировано</small></div>
+                <div class="real-stat"><span>СПУТНИКИ (PAY)</span><strong id="realPayloads">—</strong><small>в каталоге</small></div>
+                <div class="real-stat"><span>ОБЛОМКИ (DEB)</span><strong id="realDebris">—</strong><small>в каталоге</small></div>
+                <div class="real-stat"><span>СТУПЕНИ (R/B)</span><strong id="realRocketBodies">—</strong><small>в каталоге</small></div>
+                <div class="real-stat"><span>АКТИВНЫЕ PAY</span><strong id="realActive" data-value="11300">—</strong><small>по статусам SATCAT</small></div>
+                <div class="real-stat"><span>GP / OMM</span><strong id="realElements">—</strong><small>элементы для SGP4</small></div>
+              </div>
+              <p class="real-note">Обновлено: <strong id="catalogUpdated">—</strong><br>Позиции на карте: <strong id="realPositionCount">—</strong> · <a href="https://celestrak.org/satcat/satcat-format.php" target="_blank" rel="noopener">формат каталога</a></p>
+            </section>
+            <section class="panel metrics-panel">
+              <div class="panel-heading compact"><div><span class="section-index">03 / ВАЖНО</span><h2>Что именно показано</h2></div></div>
+              <p class="panel-description">Каждая точка на глобусе — отдельный объект из набора активных спутников CelesTrak с доступными OMM-элементами. Статистика SATCAT охватывает более широкий каталог, включая объекты без актуальных элементов. Неотслеживаемые мелкие фрагменты не изображаются как будто известны их координаты.</p>
+              <p class="real-note">Точка показывает расчётное положение по текущим элементам, а не непрерывную радиолокационную трансляцию. Точность ухудшается по мере устаревания эпохи элементов.</p>
+            </section>
+          </aside>
+        </div>
+        <section class="panel real-table-panel">
+          <div class="panel-heading compact"><div><span class="section-index">04 / КАТАЛОГ ОБЪЕКТОВ С ОРБИТАЛЬНЫМИ ЭЛЕМЕНТАМИ</span><h2>Поиск спутника</h2></div><span class="chart-unit" id="objectTableCount">—</span></div>
+          <div class="real-table-controls"><span class="real-note">Нажми на строку, чтобы выбрать объект и приблизить его на глобусе.</span><input id="objectSearch" type="search" placeholder="Название или NORAD ID…" autocomplete="off"></div>
+          <div class="real-table-wrap"><table class="real-table"><thead><tr><th>Название</th><th>NORAD ID</th><th>Тип</th><th>Высота</th></tr></thead><tbody id="objectTableBody"><tr><td colspan="4">Загрузка…</td></tr></tbody></table></div>
+        </section>
+        <section class="panel forecast-panel">
+          <div class="forecast-head"><div><span class="section-index">05 / СЦЕНАРНОЕ МОДЕЛИРОВАНИЕ</span><h2>Как может измениться орбитальная среда за 100 лет?</h2><p class="panel-description">Три сценария, годовой шаг и 100 повторов Монте-Карло на каждый сценарий. График показывает медиану; разброс результатов выводится в таблице как диапазон 10–90% не вычисляется отдельно для каждой точки.</p></div></div>
+          <div class="forecast-actions">
+            <button class="primary-button" id="runForecastButton">Рассчитать 100-летние сценарии</button>
+            <select class="forecast-select" id="forecastMetric" aria-label="Показатель графика"><option value="large">Объекты более 10 см</option><option value="medium">Объекты 1–10 см</option><option value="small">Объекты 1 мм–1 см</option><option value="active">Действующие спутники</option></select>
+            <div class="forecast-checks"><label><input type="checkbox" data-scenario value="current" checked> Текущий</label><label><input type="checkbox" data-scenario value="negative" checked> Негативный</label><label><input type="checkbox" data-scenario value="optimistic" checked> Оптимистичный</label></div>
+          </div>
+          <p class="research-status" id="forecastStatus">Подготовка расчёта…</p>
+          <div class="forecast-chart-wrap"><canvas id="forecastChart" aria-label="Сценарная динамика численности орбитальных объектов"></canvas></div>
+          <div class="forecast-legend" id="forecastChartLegend"></div>
+          <h3 style="font-size:13px;margin:24px 0 8px">Параметры сценариев</h3>
+          <div class="assumption-grid" id="forecastAssumptions"></div>
+          <h3 style="font-size:13px;margin:24px 0 8px">Контрольные годы</h3>
+          <div class="forecast-table-wrap"><table class="forecast-table"><thead><tr><th>Сценарий</th><th>Год</th><th>Активные спутники</th><th>Более 10 см</th><th>1–10 см</th><th>1 мм–1 см</th></tr></thead><tbody id="forecastTableBody"></tbody></table></div>
+          <div class="forecast-caveat"><strong>Научная оговорка.</strong> Базовые оценки популяции взяты из ESA MASTER-8 (reference population, февраль 2026). Дальнейшая динамика рассчитывается прозрачной учебной моделью с заданными коэффициентами, а не профессиональной моделью ESA MASTER или NASA LEGEND. Это сценарная иллюстрация чувствительности к допущениям, а не прогноз реального числа обломков. SGP4 используется только для текущего отображения и не экстраполируется на 100 лет. <a href="https://www.nasa.gov/odpo/legend/" target="_blank" rel="noopener">О модели NASA LEGEND</a> · <a href="https://sdup.esoc.esa.int/discosweb/statistics/" target="_blank" rel="noopener">Статистика ESA</a>.</div>
+        </section>
+      </section>
       <footer class="footer"><span>KESSLER SIMULATOR <b>·</b> EDUCATIONAL PROJECT</span><span>УПРОЩЁННАЯ МОДЕЛЬ · НЕ ЯВЛЯЕТСЯ ПРОГНОЗОМ РЕАЛЬНЫХ ОРБИТ</span></footer>
     </main>
   </div>
 
   <dialog id="aboutDialog" class="about-dialog"><form method="dialog"><button class="dialog-close" aria-label="Закрыть">×</button></form><p class="eyebrow">ABOUT THE MODEL</p><h2>Что показывает симулятор?</h2><p>Kessler Simulator — учебная модель, иллюстрирующая принцип каскадного образования космического мусора. В реальности столкновения зависят от орбит, скоростей, размеров, масс и множества других факторов. Здесь эти процессы намеренно упрощены, чтобы наглядно исследовать причинно-следственные связи.</p><p>Показатели и сценарии генерируются внутри приложения и не являются данными систем наблюдения за космосом или точным прогнозом.</p><button class="primary-button dialog-ok">Понятно</button></dialog>
+  <script type="module" src="./assets/js/forecast-ui.js"></script>
   <script type="module" src="./assets/js/main.js"></script>
 </body>
 </html>
