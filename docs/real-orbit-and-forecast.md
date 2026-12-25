@@ -3,13 +3,13 @@
 ## Данные каталога
 
 Приложение использует датированный снимок CelesTrak:
-- SATCAT CSV с каталогизированными объектами, числящимися на орбите;
+- полный SATCAT CSV, отфильтрованный до объектов на околоземной орбите;
 - GP/OMM JSON группы Active Satellites.
 
 SATCAT содержит тип объекта (PAY, R/B, DEB, UNK), эксплуатационный статус, дату запуска и доступные орбитальные поля. OMM содержит средние орбитальные элементы. Позиции объектов с доступными элементами рассчитываются на выбранный момент с помощью SGP4/SDP4 из satellite.js.
 
 Источники:
-- CelesTrak SATCAT: https://celestrak.org/satcat/satcat-format.php
+- CelesTrak SATCAT: https://celestrak.org/satcat/satcat-format.php (формат) и https://celestrak.org/pub/satcat.csv (полный CSV)
 - CelesTrak GP/OMM: https://celestrak.org/NORAD/documentation/gp-data-formats.php
 - satellite.js: https://github.com/shashwatak/satellite-js
 
