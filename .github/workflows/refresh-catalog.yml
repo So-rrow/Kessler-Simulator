@@ -1,0 +1,52 @@
+name: Refresh orbital catalog
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: orbital-catalog-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Download CelesTrak SATCAT and OMM data
+        run: |
+          mkdir -p data
+          curl --fail --location --retry 3 --retry-delay 10 "https://celestrak.org/satcat/records.php?ONORBIT=1&FORMAT=CSV" --output data/satcat-on-orbit.csv
+          curl --fail --location --retry 3 --retry-delay 10 "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON" --output data/gp-active.json
+          test -s data/satcat-on-orbit.csv
+          test -s data/gp-active.json
+      - name: Build normalized snapshot
+        run: python3 scripts/build_catalog.py
+      - name: Validate snapshot
+        run: |
+          python3 - <<'PY'
+          import json
+          with open("data/catalog.json", encoding="utf-8") as f:
+              data = json.load(f)
+          assert data["schemaVersion"] == 1
+          assert data["counts"]["satcatRecords"] > 0
+          assert data["counts"]["gpActiveElements"] > 0
+          assert isinstance(data["satcat"], list) and isinstance(data["omm"], list)
+          print("Snapshot validated:", data["counts"])
+          PY
+      - name: Commit refreshed snapshot
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/catalog.json
+          if git diff --cached --quiet; then
+            echo "Catalog unchanged; no commit needed."
+          else
+            git commit -m "data: refresh orbital catalog snapshot"
+            git push
+          fi
