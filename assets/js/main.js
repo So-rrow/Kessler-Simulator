@@ -3,6 +3,7 @@ import { makeInitialState, evolveModel, applyProtections, estimateRisk } from ".
 import { readProtections, compareScenario } from "./prevention.js";
 import { Statistics } from "./statistics.js";
 import { runExperimentSeries } from "./experiments.js";
+import { initForecast } from "./forecast-ui.js";
 
 const $ = (selector) => document.querySelector(selector);
 const state = makeInitialState(18, 30);
@@ -60,6 +61,8 @@ function resetExperiment(announce = true) {
   model = makeInitialState(settings.satellites, settings.debris);
   baseline = { ...model };
   stats.reset(model);
+  $("#educationTab").addEventListener("click", () => switchMode("education"));
+  $("#realTab").addEventListener("click", () => switchMode("real"));
   renderState();
   updateStatus();
   if (announce) addEvent("Эксперимент сброшен. Начальные условия загружены.");
@@ -182,6 +185,23 @@ function animationFrame(timestamp) {
   }
   if (running) scene?.advance(delta * speed);
   requestAnimationFrame(animationFrame);
+}
+
+let realOrbitApp = null;
+
+function switchMode(mode) {
+  const real = mode === "real";
+  $("#educationMode").classList.toggle("mode-hidden", real);
+  $("#realMode").classList.toggle("mode-hidden", !real);
+  $("#educationTab").classList.toggle("active", !real);
+  $("#realTab").classList.toggle("active", real);
+  if (real) {
+    initForecast();
+    if (!realOrbitApp) {
+      import("./real-orbit.js").then(({ RealOrbitApp }) => { realOrbitApp = new RealOrbitApp(); })
+        .catch((error) => { console.error(error); $("#realLoading").textContent = "Не удалось загрузить модуль 3D-каталога. Проверь подключение к интернету."; });
+    }
+  }
 }
 
 function init() {
