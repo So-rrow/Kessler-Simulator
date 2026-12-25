@@ -181,7 +181,9 @@ export class RealOrbitApp {
     $("#realActive").textContent=fmt(c.activePayloads);
     $("#realActive").dataset.value=String(c.activePayloads || 11300);
     $("#realElements").textContent=fmt(this.records.length);
-    $("#realCatalogNote").textContent="SATCAT: "+fmt(c.satcatRecords)+" записей на орбите · GP/OMM: "+fmt(this.records.length)+" объектов с элементами, пригодными для SGP4.";
+    $("#realWithoutElements").textContent=fmt(Math.max(0,c.satcatRecords-this.records.length));
+    $("#realCatalogNote").textContent="SATCAT: "+fmt(c.satcatRecords)+" записей на орбите · GP/OMM: "+fmt(this.records.length)+" объектов с элементами для SGP4 · без доступных элементов: "+fmt(Math.max(0,c.satcatRecords-this.records.length))+". Последние не получают вымышленные координаты и не выводятся на глобус.";
+
     window.dispatchEvent(new Event("orbital-catalog-loaded"));
   }
   getEciState(record,date=this.simulationTime) {
