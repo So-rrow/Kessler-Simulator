@@ -31,6 +31,11 @@ def main():
     earth = [r for r in on_orbit if (r.get("ORBIT_CENTER") or "EA") == "EA" and (r.get("ORBIT_TYPE") or "ORB") == "ORB"]
     satcat = [{k: (r.get(k) or None) for k in fields} for r in earth]
     active_codes = {"+","P","B","S","X"}
+    earth_by_id = {str(r.get("NORAD_CAT_ID")): r for r in earth}
+    active_ids = {key for key, row in earth_by_id.items() if row.get("OBJECT_TYPE") == "PAY" and row.get("OPS_STATUS_CODE") in active_codes}
+    debris_ids = {key for key, row in earth_by_id.items() if row.get("OBJECT_TYPE") == "DEB"}
+    rocket_ids = {key for key, row in earth_by_id.items() if row.get("OBJECT_TYPE") == "R/B"}
+    gp_ids = {str(item.get("NORAD_CAT_ID")) for item in omm}
     counts = {
         "catalogRecords": len(all_rows),
         "satcatRecords": len(earth),
@@ -43,7 +48,9 @@ def main():
         "objectTypes": dict(Counter((r.get("OBJECT_TYPE") or "UNK") for r in earth)),
         "operationalStatuses": dict(Counter((r.get("OPS_STATUS_CODE") or "?") for r in earth)),
         "gpElementsCombined": len(omm),
-        "gpActiveElements": sum(1 for item in omm if item.get("NORAD_CAT_ID") and str(item.get("NORAD_CAT_ID")) in {str(r.get("NORAD_CAT_ID")) for r in earth if r.get("OBJECT_TYPE") == "PAY" and r.get("OPS_STATUS_CODE") in active_codes})
+        "gpActiveElements": len(gp_ids & active_ids),
+        "gpDebrisElements": len(gp_ids & debris_ids),
+        "gpRocketBodyElements": len(gp_ids & rocket_ids)
     }
     snapshot = {
         "schemaVersion": 1,
