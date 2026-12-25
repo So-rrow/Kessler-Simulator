@@ -66,7 +66,7 @@ export class RealOrbitApp {
     this.renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
     this.renderer.setSize(c.clientWidth,c.clientHeight);
     this.renderer.outputColorSpace=THREE.SRGBColorSpace;
-    c.replaceChildren(this.renderer.domElement);
+    c.appendChild(this.renderer.domElement);
     this.controls=new OrbitControls(this.camera,this.renderer.domElement);
     this.controls.enableDamping=true;
     this.controls.minDistance=4.7;
