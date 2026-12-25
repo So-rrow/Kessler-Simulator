@@ -42,8 +42,9 @@ export class RealOrbitApp {
     this.updateClock();
   }
   setSimulationTime(date) {
-    this.simulationTime=date;
-    const hours=Math.max(0,Math.min(720,Math.round((date.getTime()-Date.now())/3600000)));
+    const now=Date.now();
+    this.simulationTime=new Date(Math.max(now,Math.min(now+720*3600000,date.getTime())));
+    const hours=Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-now)/3600000)));
     $("#orbitTime").value=String(hours);
     this.updateClock();
     if(this.records.length)this.updatePositions();
@@ -195,7 +196,12 @@ export class RealOrbitApp {
     this.animationId=requestAnimationFrame(this.animate);
     if(!this.lastFrameTime)this.lastFrameTime=timestamp;
     const delta=Math.min((timestamp-this.lastFrameTime)/1000,0.25);this.lastFrameTime=timestamp;
-    if(this.running){this.simulationTime=new Date(this.simulationTime.getTime()+delta*this.speed*3600000);$("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-Date.now())/3600000))));this.positionAccumulator+=delta;if(this.positionAccumulator>=0.5){this.positionAccumulator=0;this.updatePositions();this.updateClock();}}
+    if(this.running){
+      const now=Date.now(),next=this.simulationTime.getTime()+delta*this.speed*3600000;
+      this.simulationTime=new Date(Math.min(now+720*3600000,next));
+      if(next>=now+720*3600000){this.running=false;$("#orbitPlayButton").textContent="▶ Запустить время";}
+      $("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-now)/3600000))));
+      this.positionAccumulator+=delta;if(this.positionAccumulator>=0.5){this.positionAccumulator=0;this.updatePositions();this.updateClock();}}
     this.controls.update();this.renderer.render(this.scene,this.camera);
   };
   destroy(){if(this.animationId)cancelAnimationFrame(this.animationId);if(this.positionTimer)clearInterval(this.positionTimer);this.resizeObserver?.disconnect();this.controls?.dispose();this.renderer?.dispose();}
