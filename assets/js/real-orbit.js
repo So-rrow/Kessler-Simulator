@@ -249,6 +249,9 @@ export class RealOrbitApp {
     this.scenarioGeometry.setAttribute("position",new THREE.BufferAttribute(new Float32Array(visible),3));
     this.scenarioGeometry.computeBoundingSphere();
     this.checkScenarioCollisions();
+    if(this.selectedRecord&&!this.destroyedIds.has(this.selectedRecord.id))this.updateSelectedOrbit(this.selectedRecord,false);
+    else if(this.selectedScenarioObject&&this.scenarioObjects.includes(this.selectedScenarioObject))this.updateSelectedOrbit(this.selectedScenarioObject,true);
+    else if(this.selectedRecord||this.selectedScenarioObject){this.selectionMarker.visible=false;this.orbitLine.visible=false;}
     $("#realPositionCount").textContent=fmt(valid+this.scenarioObjects.length);
     $("#realPositionTime").textContent=now.toLocaleTimeString("ru-RU");
     this.updateLabCounters();
@@ -348,6 +351,7 @@ export class RealOrbitApp {
   }
   spawnAsteroid(speedMps) {
     const target=this.selectedRecord;if(!target)return;
+    if(this.scenarioObjects.length>=300){this.logEvent("Достигнут лимит в 300 сценарных объектов. Сначала сбрось эксперимент.");return;}
     const state=this.getEciState(target,this.simulationTime);if(!state)return;
     const direction=unitV(state.velocity);
     const initialState={position:addV(state.position,mulV(direction,30)),velocity:addV(state.velocity,mulV(direction,-speedMps/1000))};
@@ -365,6 +369,12 @@ export class RealOrbitApp {
     const pos=impactPosition||mulV(addV(sa.position,sb.position),0.5);
     const velocity=mulV(addV(sa.velocity,sb.velocity),0.5);
     if(a.id)this.destroyedIds.add(a.id);if(b.id)this.destroyedIds.add(b.id);
+    if(a===this.selectedRecord||b===this.selectedRecord){this.selectedRecord=null;document.getElementById("labApplyImpulse").disabled=true;document.getElementById("labSpawnAsteroid").disabled=true;}
+    if(a===this.targetRecord||b===this.targetRecord)this.targetRecord=null;
+    if(a===this.selectedScenarioObject||b===this.selectedScenarioObject)this.selectedScenarioObject=null;
+    if(a===this.targetScenarioObject||b===this.targetScenarioObject)this.targetScenarioObject=null;
+    this.selectionMarker.visible=false;this.orbitLine.visible=false;
+    document.getElementById("labCollide").disabled=true;
     this.scenarioObjects=this.scenarioObjects.filter(o=>o!==a&&o!==b&&o.targetId!==a.id&&o.targetId!==b.id);
     const requested=Number(document.getElementById("labFragmentCount").value)||32;
     const count=Math.min(requested,Math.max(0,300-this.scenarioObjects.length));
