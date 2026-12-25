@@ -61,8 +61,6 @@ function resetExperiment(announce = true) {
   model = makeInitialState(settings.satellites, settings.debris);
   baseline = { ...model };
   stats.reset(model);
-  $("#educationTab").addEventListener("click", () => switchMode("education"));
-  $("#realTab").addEventListener("click", () => switchMode("real"));
   renderState();
   updateStatus();
   if (announce) addEvent("Эксперимент сброшен. Начальные условия загружены.");
@@ -205,6 +203,8 @@ function switchMode(mode) {
 }
 
 function init() {
+  $("#educationTab").addEventListener("click", () => switchMode("education"));
+  $("#realTab").addEventListener("click", () => switchMode("real"));
   stats = new Statistics($("#historyChart"));
   stats.reset(model);
   try {
