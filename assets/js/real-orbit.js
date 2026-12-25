@@ -517,7 +517,7 @@ export class RealOrbitApp {
     if(!this.lastFrameTime)this.lastFrameTime=timestamp;
     const delta=Math.min((timestamp-this.lastFrameTime)/1000,0.25);this.lastFrameTime=timestamp;
     if(this.running){
-      const now=Date.now(),scenarioActive=this.scenarioObjects.length||this.interventionActive,effectiveSpeed=scenarioActive?Math.min(this.speed,300/(Math.max(delta,0.016)*3600)):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
+      const now=Date.now(),scenarioActive=this.scenarioObjects.length||this.interventionActive,effectiveSpeed=scenarioActive?Math.min(this.speed,1/6):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
       this.simulationTime=new Date(Math.min(now+720*3600000,next));
       if(next>=now+720*3600000){this.running=false;$("#orbitPlayButton").textContent="▶ Запустить время";}
       $("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-now)/3600000))));
