@@ -16,7 +16,16 @@ def main():
     with open("data/gp-active.json", encoding="utf-8") as f:
         omm = json.load(f)
     if not isinstance(omm, list) or not omm:
-        raise SystemExit("CelesTrak GP response is empty or not an array")
+        raise SystemExit("CelesTrak active GP response is empty or not an array")
+    seen = {str(item.get("NORAD_CAT_ID")): item for item in omm}
+    for path in ["data/gp-fengyun-debris.json", "data/gp-iridium-debris.json", "data/gp-cosmos-debris.json"]:
+        with open(path, encoding="utf-8") as f:
+            extra = json.load(f)
+        if not isinstance(extra, list):
+            raise SystemExit("Invalid GP debris response: " + path)
+        for item in extra:
+            seen[str(item.get("NORAD_CAT_ID"))] = item
+    omm = list(seen.values())
     fields = ["OBJECT_NAME","OBJECT_ID","NORAD_CAT_ID","OBJECT_TYPE","OPS_STATUS_CODE","OWNER","LAUNCH_DATE","DECAY_DATE","PERIOD","INCLINATION","APOGEE","PERIGEE","RCS","ORBIT_CENTER","ORBIT_TYPE","DATA_STATUS_CODE"]
     on_orbit = [r for r in all_rows if not (r.get("DECAY_DATE") or "").strip()]
     earth = [r for r in on_orbit if (r.get("ORBIT_CENTER") or "EA") == "EA" and (r.get("ORBIT_TYPE") or "ORB") == "ORB"]
@@ -33,7 +42,8 @@ def main():
         "rocketBodies": sum(r.get("OBJECT_TYPE") == "R/B" for r in earth),
         "objectTypes": dict(Counter((r.get("OBJECT_TYPE") or "UNK") for r in earth)),
         "operationalStatuses": dict(Counter((r.get("OPS_STATUS_CODE") or "?") for r in earth)),
-        "gpActiveElements": len(omm)
+        "gpElementsCombined": len(omm),
+        "gpActiveElements": sum(1 for item in omm if item.get("NORAD_CAT_ID") and str(item.get("NORAD_CAT_ID")) in {str(r.get("NORAD_CAT_ID")) for r in earth if r.get("OBJECT_TYPE") == "PAY" and r.get("OPS_STATUS_CODE") in active_codes})
     }
     snapshot = {
         "schemaVersion": 1,
@@ -41,7 +51,8 @@ def main():
         "provider": "CelesTrak",
         "sources": {
             "satcat": "https://celestrak.org/pub/satcat.csv",
-            "gp": "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON"
+            "gpActive": "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON",
+            "gpBreakupLaunches": ["1999-025", "1997-051", "1993-036"]
         },
         "counts": counts,
         "satcat": satcat,
