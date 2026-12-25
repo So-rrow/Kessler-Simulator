@@ -52,6 +52,7 @@ Three.js загружается с jsDelivr CDN, поэтому для 3D-сце
 - assets/js/forecast.js — 100-летняя сценарная модель.
 - scripts/build_catalog.py — сборка нормализованного снимка CelesTrak.
 - data/catalog.json — последний снимок каталога (обновляется автоматически).
+- docs/catalog-snapshot.md — дата и статистика последнего зафиксированного снимка.
 
 ## Назначение
 
