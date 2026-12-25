@@ -22,6 +22,8 @@ jobs:
             echo "Checking $file"
             node --check "$file"
           done
+      - name: Run model tests
+        run: node --test tests/*.test.js
       - name: Verify application entry points
         run: |
           test -f index.html
