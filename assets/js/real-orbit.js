@@ -24,7 +24,32 @@ export class RealOrbitApp {
   constructor() {
     this.container = $("#realScene");
     this.records = [];
+    this.simulationTime = new Date();
+    this.running = false;
+    this.speed = 1;
+    this.lastFrameTime = 0;
+    this.positionAccumulator = 0;
+    this.bindTimeControls();
     this.load();
+  }
+  bindTimeControls() {
+    const play=$("#orbitPlayButton"), step=$("#orbitStepButton"), reset=$("#orbitResetButton"), speed=$("#orbitSpeed"), slider=$("#orbitTime");
+    play.addEventListener("click",()=>{this.running=!this.running;play.textContent=this.running?"Ⅱ Пауза":"▶ Запустить время";});
+    step.addEventListener("click",()=>{this.running=false;play.textContent="▶ Запустить время";this.setSimulationTime(new Date(this.simulationTime.getTime()+3600000));});
+    reset.addEventListener("click",()=>{this.running=false;play.textContent="▶ Запустить время";this.setSimulationTime(new Date());});
+    speed.addEventListener("change",()=>{this.speed=Number(speed.value)||1;});
+    slider.addEventListener("input",()=>{this.running=false;play.textContent="▶ Запустить время";this.setSimulationTime(new Date(Date.now()+Number(slider.value)*3600000));});
+    this.updateClock();
+  }
+  setSimulationTime(date) {
+    this.simulationTime=date;
+    const hours=Math.max(0,Math.min(720,Math.round((date.getTime()-Date.now())/3600000)));
+    $("#orbitTime").value=String(hours);
+    this.updateClock();
+    if(this.records.length)this.updatePositions();
+  }
+  updateClock() {
+    $("#orbitTimeLabel").textContent=this.simulationTime.toLocaleString("ru-RU",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
   }
   async load() {
     try {
@@ -49,6 +74,7 @@ export class RealOrbitApp {
       $("#realLoading").hidden=true;
       this.updatePositions();
       this.animate();
+      this.bindTimeControlsReady=true;
     } catch(error) {
       console.error("Orbital catalog unavailable:",error);
       $("#catalogState").textContent="НЕТ СНИМКА ДАННЫХ";
@@ -112,7 +138,7 @@ export class RealOrbitApp {
     window.dispatchEvent(new Event("orbital-catalog-loaded"));
   }
   updatePositions() {
-    const now=new Date(),gmst=gstime(now);
+    const now=this.simulationTime,gmst=gstime(now);
     let valid=0;
     this.records.forEach((r,i)=>{
       const state=propagate(r.satrec,now);
@@ -165,7 +191,13 @@ export class RealOrbitApp {
     };
     search.addEventListener("input",render); render();
   }
-  animate=()=>{this.animationId=requestAnimationFrame(this.animate);this.controls.update();this.renderer.render(this.scene,this.camera);};
+  animate=(timestamp)=>{
+    this.animationId=requestAnimationFrame(this.animate);
+    if(!this.lastFrameTime)this.lastFrameTime=timestamp;
+    const delta=Math.min((timestamp-this.lastFrameTime)/1000,0.25);this.lastFrameTime=timestamp;
+    if(this.running){this.simulationTime=new Date(this.simulationTime.getTime()+delta*this.speed*3600000);$("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-Date.now())/3600000))));this.positionAccumulator+=delta;if(this.positionAccumulator>=0.5){this.positionAccumulator=0;this.updatePositions();this.updateClock();}}
+    this.controls.update();this.renderer.render(this.scene,this.camera);
+  };
   destroy(){if(this.animationId)cancelAnimationFrame(this.animationId);if(this.positionTimer)clearInterval(this.positionTimer);this.resizeObserver?.disconnect();this.controls?.dispose();this.renderer?.dispose();}
   resize(){if(!this.renderer)return;const w=this.container.clientWidth||1,h=this.container.clientHeight||1;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h);}
 }
