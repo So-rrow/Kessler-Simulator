@@ -65,10 +65,20 @@ export function initForecast(){
       results=runCenturyProjection({activePayloads:active,years:100,runs:100,seed:20261226});
       renderTable();renderAssumptions();drawChart();
       document.querySelector("#forecastStatus").textContent="Готово: 100 лет · 100 повторов на сценарий · медиана и диапазон 10–90%.";
+      const exportButton=document.querySelector("#exportForecastButton");if(exportButton)exportButton.disabled=false;
       button.disabled=false;button.textContent="Пересчитать 100-летние сценарии";
     },30);
   });
+  const exportButton=document.querySelector("#exportForecastButton");
+  exportButton?.addEventListener("click",()=>{
+    if(!results.length)return;
+    const rows=[["Сценарий","Год","Активные спутники median","Активные спутники p10","Активные спутники p90","Объекты >10см median","Объекты >10см p10","Объекты >10см p90","Объекты 1-10см median","Объекты 1-10см p10","Объекты 1-10см p90","Объекты 1мм-1см median","Объекты 1мм-1см p10","Объекты 1мм-1см p90"]];
+    results.forEach(s=>s.series.forEach(p=>rows.push([s.name,p.year,p.active,p.activeLow,p.activeHigh,p.large,p.largeLow,p.largeHigh,p.medium,p.mediumLow,p.mediumHigh,p.small,p.smallLow,p.smallHigh])));
+    const csv=rows.map(row=>row.map(v=>\x22+String(v).replaceAll(\x22,\x22\x22)+\x22).join(";")).join("\\r\\n");
+    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+    link.href=url;link.download="kessler-century-scenarios.csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
+  });
   document.querySelectorAll("[data-scenario],#forecastMetric").forEach(el=>el.addEventListener("change",()=>{if(el.id==="forecastMetric")metric=el.value;drawChart();}));
   window.addEventListener("resize",drawChart);
-  button.click();
+  window.addEventListener("orbital-catalog-loaded",()=>{if(!results.length)button.click();},{once:true});
 }
