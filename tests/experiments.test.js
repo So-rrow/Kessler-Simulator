@@ -38,3 +38,15 @@ test("zero requested repetitions safely falls back to one trial", () => {
   const results = runExperimentSeries(settings, 0, 42, 0);
   assert.ok(results.every((item) => item.trials === 1));
 });
+
+test("default research settings retain the documented reproducible averages", () => {
+  const results = runExperimentSeries(settings, 60, 20261225, 30);
+  assert.deepEqual(
+    results.map(({ satellites, debris, collisions, risk }) => [satellites, debris, collisions, risk]),
+    [
+      [14.8, 85.4, 13.6, 56.6],
+      [17, 33.9, 3.2, 27.9],
+      [16.2, 30, 2.5, 25.1]
+    ]
+  );
+});
