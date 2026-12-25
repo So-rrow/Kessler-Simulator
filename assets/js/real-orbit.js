@@ -154,6 +154,8 @@ export class RealOrbitApp {
     this.scenarioPoints.frustumCulled=false; this.scene.add(this.scenarioPoints);
     this.selectionMarker=new THREE.Mesh(new THREE.SphereGeometry(0.085,12,12),new THREE.MeshBasicMaterial({color:0x72f4d2,wireframe:true}));
     this.selectionMarker.visible=false; this.scene.add(this.selectionMarker);
+    this.orbitLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x72f4d2,transparent:true,opacity:0.72}));
+    this.orbitLine.visible=false;this.scene.add(this.orbitLine);
     this.raycaster=new THREE.Raycaster(); this.pointer=new THREE.Vector2();
     c.addEventListener("click",e=>this.selectPointer(e));
     this.resizeObserver=new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(c);
@@ -174,7 +176,7 @@ export class RealOrbitApp {
   getEciState(record,date=this.simulationTime) {
     if(record.simState){
       const seconds=(date-record.simEpoch)/1000;
-      if(record.cacheState && seconds>=record.cacheSeconds && seconds-record.cacheSeconds<21600) record.cacheState=integrateOrbitalState(record.cacheState,seconds-record.cacheSeconds);
+      if(record.cacheState && seconds>=record.cacheSeconds && seconds-record.cacheSeconds<172800) record.cacheState=integrateOrbitalState(record.cacheState,seconds-record.cacheSeconds);
       else record.cacheState=integrateOrbitalState(record.simState,seconds);
       record.cacheSeconds=seconds;
       return record.cacheState;
@@ -184,7 +186,7 @@ export class RealOrbitApp {
   }
   getScenarioState(object,date=this.simulationTime) {
     const seconds=(date-object.epoch)/1000;
-    if(object.cacheState && seconds>=object.cacheSeconds && seconds-object.cacheSeconds<21600) object.cacheState=integrateOrbitalState(object.cacheState,seconds-object.cacheSeconds);
+    if(object.cacheState && seconds>=object.cacheSeconds && seconds-object.cacheSeconds<172800) object.cacheState=integrateOrbitalState(object.cacheState,seconds-object.cacheSeconds);
     else object.cacheState=integrateOrbitalState(object.initialState,seconds);
     object.cacheSeconds=seconds;
     return object.cacheState;
@@ -254,6 +256,7 @@ export class RealOrbitApp {
       document.getElementById("labApplyImpulse").disabled=false;
       document.getElementById("labSpawnAsteroid").disabled=false;
       this.selectionMarker.visible=true;
+      this.updateSelectedOrbit(record,false);
     }
     document.getElementById("labCollide").disabled=!((this.selectedRecord||this.selectedScenarioObject)&&(this.targetRecord||this.targetScenarioObject));
     const i=this.records.indexOf(record),a=this.points.geometry.attributes.position;
@@ -274,11 +277,34 @@ export class RealOrbitApp {
       document.getElementById("labApplyImpulse").disabled=false;
       document.getElementById("labSpawnAsteroid").disabled=true;
       this.selectionMarker.visible=true;
+      this.updateSelectedOrbit(object,true);
     }
     document.getElementById("labCollide").disabled=!((this.selectedRecord||this.selectedScenarioObject)&&(this.targetRecord||this.targetScenarioObject));
     const p=this.toScenePosition(object.currentState.position,gstime(this.simulationTime));
     this.controls.target.copy(p);this.camera.position.copy(p.clone().normalize().multiplyScalar(7.5));
     this.updatePositions();
+  }
+  updateSelectedOrbit(object,isScenario=false) {
+    if(!object)return;
+    const points=[],now=this.simulationTime;
+    for(let i=0;i<=72;i++){
+      const date=new Date(now.getTime()+i*120000);
+      let state;
+      if(isScenario){
+        const base=this.getScenarioState(object,now);
+        state=integrateOrbitalState(base,i*120);
+      } else if(object.simState){
+        const base=this.getEciState(object,now);
+        state=integrateOrbitalState(base,i*120);
+      } else {
+        const p=propagate(object.satrec,date);
+        if(p?.position)state={position:p.position};
+      }
+      if(state?.position)points.push(this.toScenePosition(state.position,gstime(date)));
+    }
+    this.orbitLine.geometry.dispose();
+    this.orbitLine.geometry=new THREE.BufferGeometry().setFromPoints(points);
+    this.orbitLine.visible=points.length>1;
   }
   applySelectedImpulse(mps,direction) {
     const r=this.selectedRecord,object=this.selectedScenarioObject;
@@ -286,11 +312,11 @@ export class RealOrbitApp {
     const state=r?this.getEciState(r,this.simulationTime):this.getScenarioState(object,this.simulationTime);if(!state)return;
     const radial=unitV(state.position);
     const cross={x:state.position.y*state.velocity.z-state.position.z*state.velocity.y,y:state.position.z*state.velocity.x-state.position.x*state.velocity.z,z:state.position.x*state.velocity.y-state.position.y*state.velocity.x};
-    const axis=direction==="radial"?radial:direction==="normal"?unitV(cross):unitV(state.velocity);
+    const axis=direction==="radial"?radial:direction==="radial-in"?mulV(radial,-1):direction==="normal"?unitV(cross):direction==="normal-in"?mulV(unitV(cross),-1):direction==="retrograde"?mulV(unitV(state.velocity),-1):unitV(state.velocity);
     const changed={position:{...state.position},velocity:addV(state.velocity,mulV(axis,mps/1000))};
     if(r){r.simState=changed;r.simEpoch=new Date(this.simulationTime);r.cacheState=null;r.cacheSeconds=0;}
     else {object.initialState=changed;object.epoch=new Date(this.simulationTime);object.cacheState=null;object.cacheSeconds=0;object.currentState=changed;}
-    this.logEvent("Изменена орбита "+(r?r.name:object.name)+": импульс "+mps+" м/с ("+({along:"по движению",radial:"радиально",normal:"поперёк орбиты"})[direction]+").");
+    this.logEvent("Изменена орбита "+(r?r.name:object.name)+": импульс "+mps+" м/с ("+({along:"по движению",retrograde:"против движения",radial:"от Земли","radial-in":"к Земле",normal:"поперёк орбиты","normal-in":"противоположно плоскости"})[direction]+").");
     this.updatePositions();
   }
   spawnAsteroid(speedMps) {
@@ -382,7 +408,7 @@ export class RealOrbitApp {
     this.scenarioObjects=[];this.destroyedIds.clear();
     this.records.forEach(r=>{delete r.simState;delete r.simEpoch;delete r.cacheState;delete r.cacheSeconds;});
     this.selectedRecord=null;this.targetRecord=null;this.selectedScenarioObject=null;this.targetScenarioObject=null;this.selectingTarget=false;this.eventCount=0;this.fragmentTotal=0;
-    this.selectionMarker.visible=false;
+    this.selectionMarker.visible=false;this.orbitLine.visible=false;
     document.getElementById("labPrimaryName").textContent="Не выбран";
     document.getElementById("labPrimaryMeta").textContent="Выбери точку на глобусе или строку каталога";
     document.getElementById("labTargetName").textContent="Не выбрана";
@@ -434,7 +460,7 @@ export class RealOrbitApp {
     if(!this.lastFrameTime)this.lastFrameTime=timestamp;
     const delta=Math.min((timestamp-this.lastFrameTime)/1000,0.25);this.lastFrameTime=timestamp;
     if(this.running){
-      const now=Date.now(),next=this.simulationTime.getTime()+delta*this.speed*3600000;
+      const now=Date.now(),effectiveSpeed=this.scenarioObjects.length?Math.min(this.speed,1):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
       this.simulationTime=new Date(Math.min(now+720*3600000,next));
       if(next>=now+720*3600000){this.running=false;$("#orbitPlayButton").textContent="▶ Запустить время";}
       $("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-now)/3600000))));
