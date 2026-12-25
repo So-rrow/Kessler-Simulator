@@ -1,6 +1,6 @@
 name: Refresh orbital catalog
 
-# Pulls the public GP groups listed in scripts/build_catalog.py; this is not a full classified catalog.
+# Pulls the public GP groups listed in scripts/build_catalog.py; SATCAT-only records remain visible in catalog statistics.
 
 on:
   push:
