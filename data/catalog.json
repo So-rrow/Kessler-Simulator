@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": null,
+  "provider": "CelesTrak",
+  "status": "pending",
+  "sources": {
+    "satcat": "https://celestrak.org/satcat/records.php?ONORBIT=1&FORMAT=CSV",
+    "gp": "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON"
+  },
+  "counts": {
+    "satcatRecords": 0,
+    "earthOrbitRecords": 0,
+    "payloads": 0,
+    "activePayloads": 0,
+    "debris": 0,
+    "rocketBodies": 0,
+    "objectTypes": {},
+    "operationalStatuses": {},
+    "gpActiveElements": 0
+  },
+  "satcat": [],
+  "omm": []
+}
