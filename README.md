@@ -47,6 +47,7 @@ Three.js загружается с jsDelivr CDN, поэтому для 3D-сце
 - assets/js/statistics.js — метрики и график.
 - assets/js/experiments.js — повторные сравнительные эксперименты и статистическая сводка.
 - docs/model-description.md — описание допущений и методики.
+- docs/research-results.md — контрольные результаты 30 повторных экспериментов.
 
 ## Назначение
 
