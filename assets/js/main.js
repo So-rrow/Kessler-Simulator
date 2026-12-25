@@ -129,28 +129,34 @@ function runResearch() {
     debris: Number($("#debrisInput").value),
     fragmentation: Number($("#collisionInput").value)
   };
-  latestResearchResults = runExperimentSeries(settingsForResearch, 60, 20261225);
+  latestResearchResults = runExperimentSeries(settingsForResearch, 60, 20261225, 30);
   const body = $("#researchResults");
   body.replaceChildren();
   latestResearchResults.forEach((result) => {
     const row = document.createElement("tr");
-    [result.name, result.satellites, result.debris, result.collisions, result.risk].forEach((value) => {
+    [
+      result.name,
+      `${result.satellites.toFixed(1)} ± ${result.satellitesStdDev.toFixed(1)}`,
+      `${result.debris.toFixed(1)} ± ${result.debrisStdDev.toFixed(1)}`,
+      `${result.collisions.toFixed(1)} ± ${result.collisionsStdDev.toFixed(1)}`,
+      `${result.risk.toFixed(1)} ± ${result.riskStdDev.toFixed(1)}`
+    ].forEach((value) => {
       const cell = document.createElement("td");
       cell.textContent = String(value);
       row.appendChild(cell);
     });
     body.appendChild(row);
   });
-  $("#researchStatus").textContent = "Серия завершена · 60 шагов · seed 20261225";
+  $("#researchStatus").textContent = "30 повторов · 60 шагов · seed 20261225–20261254";
   $("#exportResearchButton").disabled = false;
   addEvent("Завершена сравнительная серия из трёх научных сценариев.", "normal");
 }
 
 function exportResearchResults() {
   if (!latestResearchResults.length) return;
-  const header = ["Сценарий", "Шаги", "Спутники", "Обломки", "Столкновения", "Условный индекс риска", "Удалено обломков", "Сведено спутников"];
+  const header = ["Сценарий", "Шаги", "Повторы", "Спутники (среднее)", "Спутники (σ)", "Обломки (среднее)", "Обломки (σ)", "Столкновения (среднее)", "Столкновения (σ)", "Индекс риска (среднее)", "Индекс риска (σ)", "Удалено обломков", "Сведено спутников"];
   const rows = latestResearchResults.map((item) => [
-    item.name, item.steps, item.satellites, item.debris, item.collisions, item.risk, item.removed, item.deorbited
+    item.name, item.steps, item.trials, item.satellites, item.satellitesStdDev, item.debris, item.debrisStdDev, item.collisions, item.collisionsStdDev, item.risk, item.riskStdDev, item.removed, item.deorbited
   ]);
   const csv = [header, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join(String.fromCharCode(13, 10));
   const blob = new Blob([String.fromCharCode(0xFEFF), csv], { type: "text/csv;charset=utf-8" });
