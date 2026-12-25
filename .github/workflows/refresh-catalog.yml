@@ -28,7 +28,7 @@ jobs:
           mkdir -p data
           curl --fail --location --retry 3 --retry-delay 10 "https://celestrak.org/pub/satcat.csv" --output data/satcat.csv
           curl --fail --location --retry 3 --retry-delay 10 "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON" --output data/gp-active.json
-          test -s data/satcat-on-orbit.csv
+          test -s data/satcat.csv
           test -s data/gp-active.json
       - name: Build normalized snapshot
         run: python3 scripts/build_catalog.py
