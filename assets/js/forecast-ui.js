@@ -75,7 +75,7 @@ export function initForecast(){
     const rows=[["Сценарий","Год","Активные спутники median","Активные спутники p10","Активные спутники p90","Объекты >10см median","Объекты >10см p10","Объекты >10см p90","Объекты 1-10см median","Объекты 1-10см p10","Объекты 1-10см p90","Объекты 1мм-1см median","Объекты 1мм-1см p10","Объекты 1мм-1см p90"]];
     results.forEach(s=>s.series.forEach(p=>rows.push([s.name,p.year,p.active,p.activeLow,p.activeHigh,p.large,p.largeLow,p.largeHigh,p.medium,p.mediumLow,p.mediumHigh,p.small,p.smallLow,p.smallHigh])));
     const csv=rows.map(row=>row.map(v=>String(v)).join(";")).join("\r\n");
-    const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
+    const blob=new Blob([String.fromCharCode(0xFEFF),csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="kessler-century-scenarios.csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
   document.querySelectorAll("[data-scenario],#forecastMetric").forEach(el=>el.addEventListener("change",()=>{if(el.id==="forecastMetric")metric=el.value;drawChart();}));
