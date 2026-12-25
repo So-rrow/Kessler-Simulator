@@ -1,8 +1,17 @@
 #!/usr/bin/env python3
-"""Build a normalized Earth-orbit catalog from CelesTrak SATCAT and all GP/OMM elements."""
+"""Build a normalized Earth-orbit catalog from public CelesTrak GP groups and SATCAT."""
 import csv, json
 from collections import Counter
 from datetime import datetime, timezone
+
+GP_FILES = [
+    "gp-active.json",
+    "gp-analyst.json",
+    "gp-last-30-days.json",
+    "gp-fengyun-1c-debris.json",
+    "gp-iridium-33-debris.json",
+    "gp-cosmos-2251-debris.json",
+]
 
 def read_rows(path):
     with open(path, newline="", encoding="utf-8-sig") as f:
@@ -16,17 +25,21 @@ def main():
     on_orbit = [r for r in all_rows if not (r.get("DECAY_DATE") or "").strip()]
     earth = [r for r in on_orbit if (r.get("ORBIT_CENTER") or "EA") == "EA" and (r.get("ORBIT_TYPE") or "ORB") == "ORB"]
     earth_by_id = {str(r.get("NORAD_CAT_ID")): r for r in earth}
-    with open("data/gp-all.json", encoding="utf-8") as f:
-        raw_omm = json.load(f)
-    if not isinstance(raw_omm, list) or not raw_omm:
-        raise SystemExit("CelesTrak all-object GP response is empty or not an array")
-    # Keep only catalogued objects still in Earth orbit. SATCAT records without
-    # GP/OMM elements remain in the statistics but are not assigned fake positions.
     seen = {}
-    for item in raw_omm:
-        object_id = str(item.get("NORAD_CAT_ID") or "")
-        if object_id in earth_by_id:
-            seen[object_id] = item
+    group_counts = {}
+    for path in GP_FILES:
+        with open("data/" + path, encoding="utf-8") as f:
+            group_data = json.load(f)
+        if not isinstance(group_data, list):
+            raise SystemExit(f"CelesTrak response in {path} is not a JSON array")
+        group_counts[path.removeprefix("gp-").removesuffix(".json")] = len(group_data)
+        for item in group_data:
+            object_id = str(item.get("NORAD_CAT_ID") or "")
+            if object_id not in earth_by_id:
+                continue
+            current = seen.get(object_id)
+            if current is None or str(item.get("EPOCH", "")) > str(current.get("EPOCH", "")):
+                seen[object_id] = item
     omm = list(seen.values())
     if not omm:
         raise SystemExit("No GP/OMM elements matched current Earth-orbit SATCAT records")
@@ -51,7 +64,8 @@ def main():
         "gpElementsCombined": len(omm),
         "gpActiveElements": len(gp_ids & active_ids),
         "gpDebrisElements": len(gp_ids & debris_ids),
-        "gpRocketBodyElements": len(gp_ids & rocket_ids)
+        "gpRocketBodyElements": len(gp_ids & rocket_ids),
+        "gpGroupRecords": group_counts
     }
     snapshot = {
         "schemaVersion": 1,
@@ -59,8 +73,8 @@ def main():
         "provider": "CelesTrak",
         "sources": {
             "satcat": "https://celestrak.org/pub/satcat.csv",
-            "gpAll": "https://celestrak.org/NORAD/elements/gp.php?GROUP=all&FORMAT=JSON",
-            "gpDataset": "All available GP/OMM objects matched to current Earth-orbit SATCAT records"
+            "gpGroups": ["active", "analyst", "last-30-days", "fengyun-1c-debris", "iridium-33-debris", "cosmos-2251-debris"],
+            "gpDataset": "Union of public CelesTrak GP/OMM groups, deduplicated by NORAD catalog ID and matched to current Earth-orbit SATCAT records"
         },
         "counts": counts,
         "satcat": satcat,
