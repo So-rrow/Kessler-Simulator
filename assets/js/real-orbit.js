@@ -97,6 +97,7 @@ export class RealOrbitApp {
     this.raycaster=new THREE.Raycaster(); this.pointer=new THREE.Vector2();
     c.addEventListener("click",e=>this.selectPointer(e));
     this.resizeObserver=new ResizeObserver(()=>this.resize()); this.resizeObserver.observe(c);
+    this.positionTimer=window.setInterval(()=>this.updatePositions(),60000);
   }
   updateDashboard() {
     const c=this.catalog.counts;
@@ -105,6 +106,7 @@ export class RealOrbitApp {
     $("#realDebris").textContent=fmt(c.debris);
     $("#realRocketBodies").textContent=fmt(c.rocketBodies);
     $("#realActive").textContent=fmt(c.activePayloads);
+    $("#realActive").dataset.value=String(c.activePayloads || 11300);
     $("#realElements").textContent=fmt(this.records.length);
     $("#realCatalogNote").textContent="SATCAT: "+fmt(c.satcatRecords)+" записей на орбите · GP/OMM: "+fmt(this.records.length)+" объектов с элементами, пригодными для SGP4.";
   }
@@ -163,5 +165,6 @@ export class RealOrbitApp {
     search.addEventListener("input",render); render();
   }
   animate=()=>{this.animationId=requestAnimationFrame(this.animate);this.controls.update();this.renderer.render(this.scene,this.camera);};
+  destroy(){if(this.animationId)cancelAnimationFrame(this.animationId);if(this.positionTimer)clearInterval(this.positionTimer);this.resizeObserver?.disconnect();this.controls?.dispose();this.renderer?.dispose();}
   resize(){if(!this.renderer)return;const w=this.container.clientWidth||1,h=this.container.clientHeight||1;this.camera.aspect=w/h;this.camera.updateProjectionMatrix();this.renderer.setSize(w,h);}
 }
