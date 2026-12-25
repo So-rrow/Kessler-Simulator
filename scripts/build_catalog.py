@@ -1,34 +1,38 @@
 #!/usr/bin/env python3
-"""Build a compact, dated orbital-catalog snapshot from CelesTrak CSV/OMM."""
+"""Build a compact Earth-orbit catalog snapshot from CelesTrak SATCAT and GP/OMM."""
 import csv, json, os
 from collections import Counter
 from datetime import datetime, timezone
 
-os.makedirs("data", exist_ok=True)
-
-def rows(path):
+def read_rows(path):
     with open(path, newline="", encoding="utf-8-sig") as f:
-        return list(csv.DictReader(f))
+        reader = csv.DictReader(f)
+        if not reader.fieldnames or "NORAD_CAT_ID" not in reader.fieldnames:
+            raise SystemExit("SATCAT CSV header is missing or invalid")
+        return list(reader)
 
 def main():
-    source = rows("data/satcat-on-orbit.csv")
+    all_rows = read_rows("data/satcat.csv")
     with open("data/gp-active.json", encoding="utf-8") as f:
         omm = json.load(f)
     if not isinstance(omm, list) or not omm:
         raise SystemExit("CelesTrak GP response is empty or not an array")
     fields = ["OBJECT_NAME","OBJECT_ID","NORAD_CAT_ID","OBJECT_TYPE","OPS_STATUS_CODE","OWNER","LAUNCH_DATE","DECAY_DATE","PERIOD","INCLINATION","APOGEE","PERIGEE","RCS","ORBIT_CENTER","ORBIT_TYPE","DATA_STATUS_CODE"]
-    satcat = [{k: (r.get(k) or None) for k in fields} for r in source]
-    earth = [r for r in satcat if (r.get("ORBIT_CENTER") or "EA") == "EA" and (r.get("ORBIT_TYPE") or "ORB") == "ORB"]
+    on_orbit = [r for r in all_rows if not (r.get("DECAY_DATE") or "").strip()]
+    earth = [r for r in on_orbit if (r.get("ORBIT_CENTER") or "EA") == "EA" and (r.get("ORBIT_TYPE") or "ORB") == "ORB"]
+    satcat = [{k: (r.get(k) or None) for k in fields} for r in earth]
     active_codes = {"+","P","B","S","X"}
     counts = {
-        "satcatRecords": len(satcat),
+        "catalogRecords": len(all_rows),
+        "satcatRecords": len(earth),
+        "allOnOrbitRecords": len(on_orbit),
         "earthOrbitRecords": len(earth),
         "payloads": sum(r.get("OBJECT_TYPE") == "PAY" for r in earth),
         "activePayloads": sum(r.get("OBJECT_TYPE") == "PAY" and r.get("OPS_STATUS_CODE") in active_codes for r in earth),
         "debris": sum(r.get("OBJECT_TYPE") == "DEB" for r in earth),
         "rocketBodies": sum(r.get("OBJECT_TYPE") == "R/B" for r in earth),
-        "objectTypes": dict(Counter((r.get("OBJECT_TYPE") or "UNK") for r in satcat)),
-        "operationalStatuses": dict(Counter((r.get("OPS_STATUS_CODE") or "?") for r in satcat)),
+        "objectTypes": dict(Counter((r.get("OBJECT_TYPE") or "UNK") for r in earth)),
+        "operationalStatuses": dict(Counter((r.get("OPS_STATUS_CODE") or "?") for r in earth)),
         "gpActiveElements": len(omm)
     }
     snapshot = {
@@ -36,7 +40,7 @@ def main():
         "generatedAt": datetime.now(timezone.utc).isoformat(),
         "provider": "CelesTrak",
         "sources": {
-            "satcat": "https://celestrak.org/satcat/records.php?ONORBIT=1&FORMAT=CSV",
+            "satcat": "https://celestrak.org/pub/satcat.csv",
             "gp": "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON"
         },
         "counts": counts,
