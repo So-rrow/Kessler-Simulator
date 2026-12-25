@@ -12,23 +12,18 @@ on:
 
 permissions:
   contents: write
-  pages: write
-  id-token: write
 
 concurrency:
-  group: pages
+  group: catalog-refresh
   cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
-      - name: Download CelesTrak SATCAT and OMM data
+      - name: Download CelesTrak SATCAT and all GP/OMM data
         run: |
           mkdir -p data
           curl --fail --location --retry 3 --retry-delay 10 "https://celestrak.org/pub/satcat.csv" --output data/satcat.csv
@@ -59,21 +54,7 @@ jobs:
             echo "changed=false" >> "$GITHUB_OUTPUT"
             echo "Catalog unchanged; no deployment needed."
           else
-            git commit -m "data: refresh orbital catalog snapshot"
+            git commit -m "data: refresh all orbital catalog objects"
             git push
             echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
-      - name: Configure Pages
-        if: steps.commit.outputs.changed == 'true'
-        uses: actions/configure-pages@v5
-        with:
-          enablement: true
-      - name: Upload site
-        if: steps.commit.outputs.changed == 'true'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: .
-      - name: Deploy updated catalog
-        if: steps.commit.outputs.changed == 'true'
-        id: deployment
-        uses: actions/deploy-pages@v4
