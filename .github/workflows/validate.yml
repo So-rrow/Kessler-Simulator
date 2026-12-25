@@ -31,6 +31,12 @@ jobs:
           test -f assets/js/main.js
           test -f assets/js/simulation.js
           test -f assets/js/physics.js
+          test -f assets/js/real-orbit.js
+          test -f assets/js/forecast.js
+          test -f assets/js/forecast-ui.js
+          test -f scripts/build_catalog.py
+          test -f data/catalog.json
+          python3 -m py_compile scripts/build_catalog.py
           test -f assets/js/prevention.js
           test -f assets/js/statistics.js
           echo "All required application files are present."
