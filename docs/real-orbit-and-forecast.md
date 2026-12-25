@@ -12,6 +12,7 @@ SATCAT содержит тип объекта (PAY, R/B, DEB, UNK), эксплу
 - CelesTrak SATCAT: https://celestrak.org/satcat/satcat-format.php (формат) и https://celestrak.org/pub/satcat.csv (полный CSV)
 - CelesTrak GP/OMM: https://celestrak.org/NORAD/documentation/gp-data-formats.php
 - satellite.js: https://github.com/shashwatak/satellite-js
+- NASA Blue Marble Next Generation Earth texture: https://science.nasa.gov/earth/earth-observatory/blue-marble-next-generation/base-map/ (January 2004 global image; credit NASA Earth Observatory / Reto Stöckli).
 
 Снимок обновляется GitHub Actions один раз в сутки. При изменении данных тот же workflow публикует обновлённый сайт в GitHub Pages; отдельный ручной деплой не требуется. Браузер не обращается к CelesTrak при каждом открытии страницы. SATCAT и GP OMM — разные наборы: в SATCAT есть записи без актуальных орбитальных элементов. На глобусе отображаются только объекты с доступными GP/OMM, остальные записи учитываются в статистике, но не получают вымышленные координаты.
 
