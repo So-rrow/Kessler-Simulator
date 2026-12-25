@@ -15,6 +15,16 @@ const subV = (a,b) => ({x:a.x-b.x,y:a.y-b.y,z:a.z-b.z});
 const mulV = (a,k) => ({x:a.x*k,y:a.y*k,z:a.z*k});
 const normV = a => Math.hypot(a.x,a.y,a.z);
 const unitV = a => mulV(a,1/(normV(a)||1));
+function classifyOrbitalFate(state) {
+  const r=normV(state.position),v2=state.velocity.x**2+state.velocity.y**2+state.velocity.z**2;
+  const energy=v2/2-MU_EARTH/r;
+  const h={x:state.position.y*state.velocity.z-state.position.z*state.velocity.y,y:state.position.z*state.velocity.x-state.position.x*state.velocity.z,z:state.position.x*state.velocity.y-state.position.y*state.velocity.x};
+  const h2=h.x*h.x+h.y*h.y+h.z*h.z;
+  if(energy>=0)return {kind:"escape",altitude:r-ER_KM,perigeeAltitude:null};
+  const a=-MU_EARTH/(2*energy),e=Math.sqrt(Math.max(0,1+2*energy*h2/(MU_EARTH*MU_EARTH)));
+  const perigeeAltitude=a*(1-e)-ER_KM,altitude=r-ER_KM;
+  return {kind:perigeeAltitude<120?"reentry":"orbit",altitude,perigeeAltitude};
+}
 function integrateOrbitalState(initial, seconds) {
   const steps=Math.max(1,Math.ceil(Math.abs(seconds)/300)),dt=seconds/steps;
   let y=[initial.position.x,initial.position.y,initial.position.z,initial.velocity.x,initial.velocity.y,initial.velocity.z];
@@ -213,14 +223,29 @@ export class RealOrbitApp {
     this.points.geometry.attributes.position.needsUpdate=true;
     this.points.geometry.computeBoundingSphere();
     const visible=[];
+    const survivors=[];
     this.scenarioObjects.forEach(object=>{
       const nextState=this.getScenarioState(object,now);
       object.previousPosition=object.currentState?.position||object.previousPosition||nextState.position;
       object.currentState=nextState;
+      object.fate=classifyOrbitalFate(nextState);
+      const altitude=object.fate.altitude;
+      if(object.fate.kind==="reentry"&&altitude<80){
+        this.logEvent(object.name+" вошёл в плотные слои атмосферы и удалён из орбитальной модели.");
+        if(object===this.selectedScenarioObject)this.selectedScenarioObject=null;
+        return;
+      }
+      if(object.fate.kind==="escape"&&altitude>100000){
+        this.logEvent(object.name+" покинул околоземную область по незамкнутой траектории.");
+        if(object===this.selectedScenarioObject)this.selectedScenarioObject=null;
+        return;
+      }
+      survivors.push(object);
       const p=this.toScenePosition(object.currentState.position,gmst);
       if(object===this.selectedScenarioObject){this.selectionMarker.position.copy(p);this.selectionMarker.visible=true;}
       visible.push(p.x,p.y,p.z);
     });
+    this.scenarioObjects=survivors;
     this.scenarioGeometry.setAttribute("position",new THREE.BufferAttribute(new Float32Array(visible),3));
     this.scenarioGeometry.computeBoundingSphere();
     this.checkScenarioCollisions();
@@ -274,7 +299,7 @@ export class RealOrbitApp {
     } else {
       this.selectedScenarioObject=object;this.selectedRecord=null;
       document.getElementById("labPrimaryName").textContent=object.name;
-      document.getElementById("labPrimaryMeta").textContent="Сценарный объект · "+object.kind;
+      document.getElementById("labPrimaryMeta").textContent="Сценарный объект · "+object.kind+" · "+({orbit:"на орбите",reentry:"сход с орбиты",escape:"уход из околоземной области"}[object.fate?.kind]||"движется");
       document.getElementById("labApplyImpulse").disabled=false;
       document.getElementById("labSpawnAsteroid").disabled=true;
       this.selectionMarker.visible=true;
@@ -411,6 +436,9 @@ export class RealOrbitApp {
     el("labScenarioCount").textContent=String(this.scenarioObjects.length);
     el("labEventCount").textContent=String(this.eventCount);
     el("labFragmentTotal").textContent=String(this.fragmentTotal);
+    el("labOrbiting").textContent=String(this.scenarioObjects.filter(o=>o.kind==="fragment"&&o.fate?.kind==="orbit").length);
+    el("labReentry").textContent=String(this.scenarioObjects.filter(o=>o.kind==="fragment"&&o.fate?.kind==="reentry").length);
+    el("labEscaped").textContent=String(this.scenarioObjects.filter(o=>o.kind==="fragment"&&o.fate?.kind==="escape").length);
   }
   logEvent(message) {
     this.eventCount++;
