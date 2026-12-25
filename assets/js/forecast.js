@@ -40,7 +40,7 @@ function runOne(config, activeStart, years, seed) {
     const failedDisposals = retirements * (1-a.disposalSuccess);
     const expectedEvents = Math.max(0, large * 0.000035 * a.collisionMultiplier);
     const events = Math.max(0, Math.round(expectedEvents * (0.65 + random()*0.7)));
-    active = Math.max(0, active + newActive - retirements);
+    active = Math.max(0, active + newActive);
     large = Math.max(0, large + newActive*0.075 + failedDisposals*0.04 + events*18 - large*a.largeDecay - large*a.activeRemoval);
     medium = Math.max(0, medium + events*320 - medium*a.mediumDecay);
     small = Math.max(0, small + events*24000 - small*a.smallDecay);
