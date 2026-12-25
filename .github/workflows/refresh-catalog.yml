@@ -1,25 +1,25 @@
 name: Refresh orbital catalog
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - "scripts/build_catalog.py"
-      - ".github/workflows/refresh-catalog.yml"
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
-  group: orbital-catalog-refresh
+  group: pages
   cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -45,13 +45,30 @@ jobs:
           print("Snapshot validated:", data["counts"])
           PY
       - name: Commit refreshed snapshot
+        id: commit
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/catalog.json
           if git diff --cached --quiet; then
-            echo "Catalog unchanged; no commit needed."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Catalog unchanged; no deployment needed."
           else
             git commit -m "data: refresh orbital catalog snapshot"
             git push
+            echo "changed=true" >> "$GITHUB_OUTPUT"
           fi
+      - name: Configure Pages
+        if: steps.commit.outputs.changed == 'true'
+        uses: actions/configure-pages@v5
+        with:
+          enablement: true
+      - name: Upload site
+        if: steps.commit.outputs.changed == 'true'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - name: Deploy updated catalog
+        if: steps.commit.outputs.changed == 'true'
+        id: deployment
+        uses: actions/deploy-pages@v4
