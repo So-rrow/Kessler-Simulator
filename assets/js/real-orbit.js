@@ -232,7 +232,7 @@ export class RealOrbitApp {
       const altitude=object.fate.altitude;
       if(object.fate.kind==="reentry"&&altitude<80){
         this.logEvent(object.name+" вошёл в плотные слои атмосферы и удалён из орбитальной модели.");
-        if(object===this.selectedScenarioObject)this.selectedScenarioObject=null;
+        if(object===this.selectedScenarioObject){this.selectedScenarioObject=null;this.selectionMarker.visible=false;this.orbitLine.visible=false;}
         return;
       }
       if(object.fate.kind==="escape"&&altitude>100000){
@@ -366,7 +366,8 @@ export class RealOrbitApp {
     const velocity=mulV(addV(sa.velocity,sb.velocity),0.5);
     if(a.id)this.destroyedIds.add(a.id);if(b.id)this.destroyedIds.add(b.id);
     this.scenarioObjects=this.scenarioObjects.filter(o=>o!==a&&o!==b&&o.targetId!==a.id&&o.targetId!==b.id);
-    const count=Number(document.getElementById("labFragmentCount").value)||32;
+    const requested=Number(document.getElementById("labFragmentCount").value)||32;
+    const count=Math.min(requested,Math.max(0,300-this.scenarioObjects.length));
     const seed=Date.now();
     for(let i=0;i<count;i++){
       const z=2*((i+0.5)/count)-1,angle=i*2.399963229728653,rad=Math.sqrt(1-z*z);
@@ -376,7 +377,8 @@ export class RealOrbitApp {
       this.scenarioObjects.push({id:"FRAG-"+(this.fragmentTotal+i+1),kind:"fragment",name:"Фрагмент "+(this.fragmentTotal+i+1),initialState:state,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:Math.max(0.05,20/(i+1))});
     }
     this.fragmentTotal+=count;
-    this.logEvent(label+": "+a.name+" × "+b.name+". Создано "+count+" модельных фрагментов.");
+    this.logEvent(label+": "+a.name+" × "+b.name+". Создано "+count+" модельных фрагментов"+(count<requested?" (достигнут лимит сценарных объектов).":"."));
+    if(a===this.selectedScenarioObject||b===this.selectedScenarioObject)this.selectedScenarioObject=null;
     this.updatePositions();
   }
   checkScenarioCollisions() {
@@ -505,7 +507,7 @@ export class RealOrbitApp {
     if(!this.lastFrameTime)this.lastFrameTime=timestamp;
     const delta=Math.min((timestamp-this.lastFrameTime)/1000,0.25);this.lastFrameTime=timestamp;
     if(this.running){
-      const now=Date.now(),effectiveSpeed=(this.scenarioObjects.length||this.interventionActive)?Math.min(this.speed,1):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
+      const now=Date.now(),scenarioActive=this.scenarioObjects.length||this.interventionActive,effectiveSpeed=scenarioActive?Math.min(this.speed,300/(Math.max(delta,0.016)*3600)):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
       this.simulationTime=new Date(Math.min(now+720*3600000,next));
       if(next>=now+720*3600000){this.running=false;$("#orbitPlayButton").textContent="▶ Запустить время";}
       $("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-now)/3600000))));
