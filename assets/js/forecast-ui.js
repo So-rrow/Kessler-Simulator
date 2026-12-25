@@ -52,7 +52,7 @@ function renderAssumptions(){
     const title=document.createElement("h3");title.textContent=s.name;card.appendChild(title);
     const description=document.createElement("p");description.textContent=s.description;card.appendChild(description);
     const dl=document.createElement("dl");
-    [["Чистый рост активной группировки",(a.annualFleetGrowth*100).toFixed(1)+"%/год"],["Успешное завершение миссии",(a.disposalSuccess*100).toFixed(0)+"%"],["Множитель столкновений",a.collisionMultiplier.toFixed(2)],["Удаление крупных объектов",(a.activeRemoval*100).toFixed(3)+"%/год"]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd);});
+    [["Чистый рост активной группировки",(a.annualFleetGrowth*100).toFixed(1)+"%/год"],["Успешное завершение миссии",(a.disposalSuccess*100).toFixed(0)+"%"],["Множитель столкновений",a.collisionMultiplier.toFixed(2)],["Удаление крупных объектов",(a.largeObjectRemoval*100).toFixed(3)+"%/год"]].forEach(([k,v])=>{const dt=document.createElement("dt");dt.textContent=k;const dd=document.createElement("dd");dd.textContent=v;dl.append(dt,dd);});
     card.appendChild(dl);target.appendChild(card);
   });
 }
@@ -74,7 +74,7 @@ export function initForecast(){
     if(!results.length)return;
     const rows=[["Сценарий","Год","Активные спутники median","Активные спутники p10","Активные спутники p90","Объекты >10см median","Объекты >10см p10","Объекты >10см p90","Объекты 1-10см median","Объекты 1-10см p10","Объекты 1-10см p90","Объекты 1мм-1см median","Объекты 1мм-1см p10","Объекты 1мм-1см p90"]];
     results.forEach(s=>s.series.forEach(p=>rows.push([s.name,p.year,p.active,p.activeLow,p.activeHigh,p.large,p.largeLow,p.largeHigh,p.medium,p.mediumLow,p.mediumHigh,p.small,p.smallLow,p.smallHigh])));
-    const csv=rows.map(row=>row.map(v=>\x22+String(v).replaceAll(\x22,\x22\x22)+\x22).join(";")).join("\\r\\n");
+    const csv=rows.map(row=>row.map(v=>\x27"\x27+String(v).replaceAll(\x27"\x27,\x27""\x27)+\x27"\x27).join(";")).join("\\r\\n");
     const blob=new Blob(["\\uFEFF",csv],{type:"text/csv;charset=utf-8"}),url=URL.createObjectURL(blob),link=document.createElement("a");
     link.href=url;link.download="kessler-century-scenarios.csv";link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000);
   });
