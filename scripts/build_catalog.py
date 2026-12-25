@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""Build a compact Earth-orbit catalog snapshot from CelesTrak SATCAT and GP/OMM."""
-import csv, json, os
+"""Build a normalized Earth-orbit catalog from CelesTrak SATCAT and all GP/OMM elements."""
+import csv, json
 from collections import Counter
 from datetime import datetime, timezone
 
@@ -13,18 +13,26 @@ def read_rows(path):
 
 def main():
     all_rows = read_rows("data/satcat.csv")
-    with open("data/gp-active.json", encoding="utf-8") as f:
-        omm = json.load(f)
-    if not isinstance(omm, list) or not omm:
-        raise SystemExit("CelesTrak active GP response is empty or not an array")
-    seen = {str(item.get("NORAD_CAT_ID")): item for item in omm}
-    omm = list(seen.values())
-    fields = ["OBJECT_NAME","OBJECT_ID","NORAD_CAT_ID","OBJECT_TYPE","OPS_STATUS_CODE","OWNER","LAUNCH_DATE","DECAY_DATE","PERIOD","INCLINATION","APOGEE","PERIGEE","RCS","ORBIT_CENTER","ORBIT_TYPE","DATA_STATUS_CODE"]
     on_orbit = [r for r in all_rows if not (r.get("DECAY_DATE") or "").strip()]
     earth = [r for r in on_orbit if (r.get("ORBIT_CENTER") or "EA") == "EA" and (r.get("ORBIT_TYPE") or "ORB") == "ORB"]
+    earth_by_id = {str(r.get("NORAD_CAT_ID")): r for r in earth}
+    with open("data/gp-all.json", encoding="utf-8") as f:
+        raw_omm = json.load(f)
+    if not isinstance(raw_omm, list) or not raw_omm:
+        raise SystemExit("CelesTrak all-object GP response is empty or not an array")
+    # Keep only catalogued objects still in Earth orbit. SATCAT records without
+    # GP/OMM elements remain in the statistics but are not assigned fake positions.
+    seen = {}
+    for item in raw_omm:
+        object_id = str(item.get("NORAD_CAT_ID") or "")
+        if object_id in earth_by_id:
+            seen[object_id] = item
+    omm = list(seen.values())
+    if not omm:
+        raise SystemExit("No GP/OMM elements matched current Earth-orbit SATCAT records")
+    fields = ["OBJECT_NAME","OBJECT_ID","NORAD_CAT_ID","OBJECT_TYPE","OPS_STATUS_CODE","OWNER","LAUNCH_DATE","DECAY_DATE","PERIOD","INCLINATION","APOGEE","PERIGEE","RCS","ORBIT_CENTER","ORBIT_TYPE","DATA_STATUS_CODE"]
     satcat = [{k: (r.get(k) or None) for k in fields} for r in earth]
     active_codes = {"+","P","B","S","X"}
-    earth_by_id = {str(r.get("NORAD_CAT_ID")): r for r in earth}
     active_ids = {key for key, row in earth_by_id.items() if row.get("OBJECT_TYPE") == "PAY" and row.get("OPS_STATUS_CODE") in active_codes}
     debris_ids = {key for key, row in earth_by_id.items() if row.get("OBJECT_TYPE") == "DEB"}
     rocket_ids = {key for key, row in earth_by_id.items() if row.get("OBJECT_TYPE") == "R/B"}
@@ -51,8 +59,8 @@ def main():
         "provider": "CelesTrak",
         "sources": {
             "satcat": "https://celestrak.org/pub/satcat.csv",
-            "gpActive": "https://celestrak.org/NORAD/elements/gp.php?GROUP=active&FORMAT=JSON",
-            "gpDataset": "Active Satellites"
+            "gpAll": "https://celestrak.org/NORAD/elements/gp.php?GROUP=all&FORMAT=JSON",
+            "gpDataset": "All available GP/OMM objects matched to current Earth-orbit SATCAT records"
         },
         "counts": counts,
         "satcat": satcat,
