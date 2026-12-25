@@ -2,6 +2,7 @@ import { OrbitScene } from "./simulation.js";
 import { makeInitialState, evolveModel, applyProtections, estimateRisk } from "./physics.js";
 import { readProtections, compareScenario } from "./prevention.js";
 import { Statistics } from "./statistics.js";
+import { runExperimentSeries } from "./experiments.js";
 
 const $ = (selector) => document.querySelector(selector);
 const state = makeInitialState(18, 30);
@@ -120,6 +121,47 @@ function compare() {
   window.setTimeout(() => { $("#compareButton").textContent = "Сравнить сценарии"; }, 4000);
 }
 
+let latestResearchResults = [];
+
+function runResearch() {
+  const settingsForResearch = {
+    satellites: Number($("#satelliteInput").value),
+    debris: Number($("#debrisInput").value),
+    fragmentation: Number($("#collisionInput").value)
+  };
+  latestResearchResults = runExperimentSeries(settingsForResearch, 60, 20261225);
+  const body = $("#researchResults");
+  body.replaceChildren();
+  latestResearchResults.forEach((result) => {
+    const row = document.createElement("tr");
+    [result.name, result.satellites, result.debris, result.collisions, result.risk].forEach((value) => {
+      const cell = document.createElement("td");
+      cell.textContent = String(value);
+      row.appendChild(cell);
+    });
+    body.appendChild(row);
+  });
+  $("#researchStatus").textContent = "Серия завершена · 60 шагов · seed 20261225";
+  $("#exportResearchButton").disabled = false;
+  addEvent("Завершена сравнительная серия из трёх научных сценариев.", "normal");
+}
+
+function exportResearchResults() {
+  if (!latestResearchResults.length) return;
+  const header = ["Сценарий", "Шаги", "Спутники", "Обломки", "Столкновения", "Условный индекс риска", "Удалено обломков", "Сведено спутников"];
+  const rows = latestResearchResults.map((item) => [
+    item.name, item.steps, item.satellites, item.debris, item.collisions, item.risk, item.removed, item.deorbited
+  ]);
+  const csv = [header, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join("\\r\\n");
+  const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "kessler-simulator-research.csv";
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function animationFrame(timestamp) {
   if (!lastFrame) lastFrame = timestamp;
   const delta = Math.min((timestamp - lastFrame) / 1000, 0.1);
@@ -160,6 +202,8 @@ function init() {
   $("#compareButton").addEventListener("click", compare);
   $("#speedSelect").addEventListener("change", (event) => { speed = Number(event.target.value); });
   $("#clearLogButton").addEventListener("click", () => { $("#eventList").innerHTML = '<div class="empty-event">Журнал очищен. Ожидание событий…</div>'; });
+  $("#runResearchButton").addEventListener("click", runResearch);
+  $("#exportResearchButton").addEventListener("click", exportResearchResults);
   $("#aboutButton").addEventListener("click", () => $("#aboutDialog").showModal());
   $(".dialog-ok").addEventListener("click", () => $("#aboutDialog").close());
   $("#aboutDialog").addEventListener("click", (event) => { if (event.target === $("#aboutDialog")) $("#aboutDialog").close(); });
