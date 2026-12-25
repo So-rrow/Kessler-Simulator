@@ -152,8 +152,8 @@ function exportResearchResults() {
   const rows = latestResearchResults.map((item) => [
     item.name, item.steps, item.satellites, item.debris, item.collisions, item.risk, item.removed, item.deorbited
   ]);
-  const csv = [header, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join("\\r\\n");
-  const blob = new Blob(["\\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  const csv = [header, ...rows].map((row) => row.map((value) => `"${String(value).replaceAll('"', '""')}"`).join(";")).join(String.fromCharCode(13, 10));
+  const blob = new Blob([String.fromCharCode(0xFEFF), csv], { type: "text/csv;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
