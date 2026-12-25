@@ -54,6 +54,7 @@ export class RealOrbitApp {
     this.scenarioObjects = [];
     this.eventCount = 0;
     this.fragmentTotal = 0;
+    this.interventionActive = false;
     this.destroyedIds = new Set();
     this.bindLabControls();
     this.bindTimeControls();
@@ -309,6 +310,7 @@ export class RealOrbitApp {
   applySelectedImpulse(mps,direction) {
     const r=this.selectedRecord,object=this.selectedScenarioObject;
     if(!r&&!object)return;
+    this.interventionActive=true;
     const state=r?this.getEciState(r,this.simulationTime):this.getScenarioState(object,this.simulationTime);if(!state)return;
     const radial=unitV(state.position);
     const cross={x:state.position.y*state.velocity.z-state.position.z*state.velocity.y,y:state.position.z*state.velocity.x-state.position.x*state.velocity.z,z:state.position.x*state.velocity.y-state.position.y*state.velocity.x};
@@ -359,6 +361,21 @@ export class RealOrbitApp {
       const t=den?Math.max(0,Math.min(1,-(r0.x*d.x+r0.y*d.y+r0.z*d.z)/den)):0;
       return {distance:normV(addV(r0,mulV(d,t))),t};
     };
+    const movedRecords=this.records.filter(r=>r.simState&&r.currentEciPosition&&!this.destroyedIds.has(r.id));
+    for(const moved of movedRecords){
+      for(const other of this.records){
+        if(other===moved||this.destroyedIds.has(other.id)||!other.currentEciPosition)continue;
+        if(other.simState && String(other.id)<String(moved.id))continue;
+        const start=subV(moved.previousEciPosition||moved.currentEciPosition,other.previousEciPosition||other.currentEciPosition);
+        const end=subV(moved.currentEciPosition,other.currentEciPosition);
+        const closest=closestOnSegment(start,end);
+        if(closest.distance<thresholdKm){
+          const impact=addV(other.previousEciPosition||other.currentEciPosition,mulV(subV(other.currentEciPosition,other.previousEciPosition||other.currentEciPosition),closest.t));
+          this.triggerCollision(moved,other,impact,"Столкновение после изменения орбиты");
+          return;
+        }
+      }
+    }
     for(const object of [...this.scenarioObjects]){
       if(!object.currentState)continue;
       for(const record of this.records){
@@ -406,8 +423,8 @@ export class RealOrbitApp {
   }
   resetScenario() {
     this.scenarioObjects=[];this.destroyedIds.clear();
-    this.records.forEach(r=>{delete r.simState;delete r.simEpoch;delete r.cacheState;delete r.cacheSeconds;});
-    this.selectedRecord=null;this.targetRecord=null;this.selectedScenarioObject=null;this.targetScenarioObject=null;this.selectingTarget=false;this.eventCount=0;this.fragmentTotal=0;
+    this.records.forEach(r=>{delete r.simState;delete r.simEpoch;delete r.cacheState;delete r.cacheSeconds;delete r.previousEciPosition;delete r.currentEciPosition;});
+    this.selectedRecord=null;this.targetRecord=null;this.selectedScenarioObject=null;this.targetScenarioObject=null;this.selectingTarget=false;this.eventCount=0;this.fragmentTotal=0;this.interventionActive=false;
     this.selectionMarker.visible=false;this.orbitLine.visible=false;
     document.getElementById("labPrimaryName").textContent="Не выбран";
     document.getElementById("labPrimaryMeta").textContent="Выбери точку на глобусе или строку каталога";
@@ -460,7 +477,7 @@ export class RealOrbitApp {
     if(!this.lastFrameTime)this.lastFrameTime=timestamp;
     const delta=Math.min((timestamp-this.lastFrameTime)/1000,0.25);this.lastFrameTime=timestamp;
     if(this.running){
-      const now=Date.now(),effectiveSpeed=this.scenarioObjects.length?Math.min(this.speed,1):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
+      const now=Date.now(),effectiveSpeed=(this.scenarioObjects.length||this.interventionActive)?Math.min(this.speed,1):this.speed,next=this.simulationTime.getTime()+delta*effectiveSpeed*3600000;
       this.simulationTime=new Date(Math.min(now+720*3600000,next));
       if(next>=now+720*3600000){this.running=false;$("#orbitPlayButton").textContent="▶ Запустить время";}
       $("#orbitTime").value=String(Math.max(0,Math.min(720,Math.round((this.simulationTime.getTime()-now)/3600000))));
