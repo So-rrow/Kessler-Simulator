@@ -254,4 +254,5 @@ init();
 window.addEventListener("beforeunload", () => {
   scene?.destroy();
   stats?.destroy();
+  realOrbitApp?.destroy();
 });
