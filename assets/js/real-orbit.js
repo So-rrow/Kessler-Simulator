@@ -109,6 +109,7 @@ export class RealOrbitApp {
     $("#realActive").dataset.value=String(c.activePayloads || 11300);
     $("#realElements").textContent=fmt(this.records.length);
     $("#realCatalogNote").textContent="SATCAT: "+fmt(c.satcatRecords)+" записей на орбите · GP/OMM: "+fmt(this.records.length)+" объектов с элементами, пригодными для SGP4.";
+    window.dispatchEvent(new Event("orbital-catalog-loaded"));
   }
   updatePositions() {
     const now=new Date(),gmst=gstime(now);
