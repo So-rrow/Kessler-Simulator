@@ -16,7 +16,6 @@ let accumulator = 0;
 let speed = 1;
 let scene;
 let stats;
-let collisionFlash = 0;
 
 const formatTime = (seconds) => {
   const mins = Math.floor(seconds / 60).toString().padStart(2, "0");
@@ -69,6 +68,8 @@ function resetExperiment(announce = true) {
 function stepSimulation() {
   const protections = readProtections();
   const result = evolveModel(model, settings, protections);
+  // Контрольный сценарий развивается столько же шагов, но без мер защиты.
+  baseline = evolveModel(baseline, settings, { mitigation: false }).state;
   model = result.state;
   elapsed += 1;
   if (result.collisions > 0) {
