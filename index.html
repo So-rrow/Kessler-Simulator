@@ -156,7 +156,7 @@
           <div class="real-table-wrap"><table class="real-table"><thead><tr><th>Название</th><th>NORAD ID</th><th>Тип</th><th>Высота</th></tr></thead><tbody id="objectTableBody"><tr><td colspan="4">Загрузка…</td></tr></tbody></table></div>
         </section>
         <section class="panel forecast-panel">
-          <div class="forecast-head"><div><span class="section-index">05 / СЦЕНАРНОЕ МОДЕЛИРОВАНИЕ</span><h2>Как может измениться орбитальная среда за 100 лет?</h2><p class="panel-description">Три сценария, годовой шаг и 100 повторов Монте-Карло на каждый сценарий. График показывает медиану; разброс результатов выводится в таблице как диапазон 10–90% не вычисляется отдельно для каждой точки.</p></div></div>
+          <div class="forecast-head"><div><span class="section-index">05 / СЦЕНАРНОЕ МОДЕЛИРОВАНИЕ</span><h2>Как может измениться орбитальная среда за 100 лет?</h2><p class="panel-description">Три сценария, годовой шаг и 100 повторов Монте-Карло на каждый сценарий. График показывает медиану и полупрозрачную область 10–90%; таблица содержит медиану и диапазон для контрольных лет.</p></div></div>
           <div class="forecast-actions">
             <button class="primary-button" id="runForecastButton">Рассчитать 100-летние сценарии</button>
             <select class="forecast-select" id="forecastMetric" aria-label="Показатель графика"><option value="large">Объекты более 10 см</option><option value="medium">Объекты 1–10 см</option><option value="small">Объекты 1 мм–1 см</option><option value="active">Действующие спутники</option></select>
@@ -172,11 +172,11 @@
           <div class="forecast-caveat"><strong>Научная оговорка.</strong> Базовые оценки популяции взяты из ESA MASTER-8 (reference population, февраль 2026). Дальнейшая динамика рассчитывается прозрачной учебной моделью с заданными коэффициентами, а не профессиональной моделью ESA MASTER или NASA LEGEND. Это сценарная иллюстрация чувствительности к допущениям, а не прогноз реального числа обломков. SGP4 используется только для текущего отображения и не экстраполируется на 100 лет. <a href="https://www.nasa.gov/odpo/legend/" target="_blank" rel="noopener">О модели NASA LEGEND</a> · <a href="https://sdup.esoc.esa.int/discosweb/statistics/" target="_blank" rel="noopener">Статистика ESA</a>.</div>
         </section>
       </section>
-      <footer class="footer"><span>KESSLER SIMULATOR <b>·</b> EDUCATIONAL PROJECT</span><span>УПРОЩЁННАЯ МОДЕЛЬ · НЕ ЯВЛЯЕТСЯ ПРОГНОЗОМ РЕАЛЬНЫХ ОРБИТ</span></footer>
+      <footer class="footer"><span>KESSLER SIMULATOR <b>·</b> EDUCATIONAL PROJECT</span><span>РЕАЛЬНЫЙ КАТАЛОГ + УЧЕБНЫЕ СЦЕНАРИИ · НЕ ОПЕРАЦИОННЫЙ ПРОГНОЗ</span></footer>
     </main>
   </div>
 
-  <dialog id="aboutDialog" class="about-dialog"><form method="dialog"><button class="dialog-close" aria-label="Закрыть">×</button></form><p class="eyebrow">ABOUT THE MODEL</p><h2>Что показывает симулятор?</h2><p>Kessler Simulator — учебная модель, иллюстрирующая принцип каскадного образования космического мусора. В реальности столкновения зависят от орбит, скоростей, размеров, масс и множества других факторов. Здесь эти процессы намеренно упрощены, чтобы наглядно исследовать причинно-следственные связи.</p><p>Показатели и сценарии генерируются внутри приложения и не являются данными систем наблюдения за космосом или точным прогнозом.</p><button class="primary-button dialog-ok">Понятно</button></dialog>
+  <dialog id="aboutDialog" class="about-dialog"><form method="dialog"><button class="dialog-close" aria-label="Закрыть">×</button></form><p class="eyebrow">ABOUT THE MODEL</p><h2>Что показывает симулятор?</h2><p>Kessler Simulator объединяет два режима: учебную вероятностную симуляцию и исследовательский режим с каталогом CelesTrak. В исследовательском режиме координаты активных спутников рассчитываются по текущим орбитальным элементам SGP4/SDP4.</p><p>100-летние сценарии являются учебной популяционной аппроксимацией с явно указанными допущениями. Это не NASA LEGEND, не ESA MASTER и не точный прогноз будущего.</p><button class="primary-button dialog-ok">Понятно</button></dialog>
   <script type="module" src="./assets/js/forecast-ui.js"></script>
   <script type="module" src="./assets/js/main.js"></script>
 </body>
