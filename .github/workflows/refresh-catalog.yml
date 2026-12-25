@@ -1,5 +1,7 @@
 name: Refresh orbital catalog
 
+# Pulls the public GP groups listed in scripts/build_catalog.py; this is not a full classified catalog.
+
 on:
   push:
     branches: [main]
