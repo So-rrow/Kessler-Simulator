@@ -1,0 +1,34 @@
+name: Validate Kessler Simulator
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Check JavaScript syntax
+        run: |
+          for file in assets/js/*.js; do
+            echo "Checking $file"
+            node --check "$file"
+          done
+      - name: Verify application entry points
+        run: |
+          test -f index.html
+          test -f assets/css/style.css
+          test -f assets/js/main.js
+          test -f assets/js/simulation.js
+          test -f assets/js/physics.js
+          test -f assets/js/prevention.js
+          test -f assets/js/statistics.js
+          echo "All required application files are present."
