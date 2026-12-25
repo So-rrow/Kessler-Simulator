@@ -78,7 +78,7 @@ export class OrbitScene {
   }
 
   setObjects(satellites, debris) {
-    this.items.forEach(item => this.orbitGroup.remove(item.mesh));
+    this.items.forEach(item => { this.orbitGroup.remove(item.mesh); item.mesh.geometry.dispose(); item.mesh.material.dispose(); });
     this.items = [];
     const total = satellites + debris;
     for (let i = 0; i < total; i += 1) {
