@@ -7,9 +7,9 @@ export const REFERENCE_POPULATION = Object.freeze({
 });
 
 export const SCENARIOS = Object.freeze([
-  { id: "current", name: "Текущий", description: "Продолжение современных тенденций и действующих мер снижения мусора.", assumptions: { annualFleetGrowth: 0.035, disposalSuccess: 0.90, collisionMultiplier: 1, activeRemoval: 0.00015, largeDecay: 0.0010, mediumDecay: 0.0005, smallDecay: 0.0015 } },
-  { id: "negative", name: "Негативный", description: "Быстрый рост группировок, слабое соблюдение правил завершения миссий и больше разрушений.", assumptions: { annualFleetGrowth: 0.075, disposalSuccess: 0.60, collisionMultiplier: 1.8, activeRemoval: 0.00002, largeDecay: 0.0008, mediumDecay: 0.00035, smallDecay: 0.0010 } },
-  { id: "optimistic", name: "Оптимистичный", description: "Строгие правила завершения миссий, удаление крупных объектов и снижение фрагментации.", assumptions: { annualFleetGrowth: 0.02, disposalSuccess: 0.98, collisionMultiplier: 0.55, activeRemoval: 0.0008, largeDecay: 0.0012, mediumDecay: 0.00065, smallDecay: 0.0018 } }
+  { id: "current", name: "Текущий", description: "Продолжение современных тенденций и действующих мер снижения мусора.", assumptions: { annualFleetGrowth: 0.035, disposalSuccess: 0.90, collisionMultiplier: 1, largeObjectRemoval: 0.00015, largeDecay: 0.0010, mediumDecay: 0.0005, smallDecay: 0.0015 } },
+  { id: "negative", name: "Негативный", description: "Быстрый рост группировок, слабое соблюдение правил завершения миссий и больше разрушений.", assumptions: { annualFleetGrowth: 0.075, disposalSuccess: 0.60, collisionMultiplier: 1.8, largeObjectRemoval: 0.00002, largeDecay: 0.0008, mediumDecay: 0.00035, smallDecay: 0.0010 } },
+  { id: "optimistic", name: "Оптимистичный", description: "Строгие правила завершения миссий, удаление крупных объектов и снижение фрагментации.", assumptions: { annualFleetGrowth: 0.02, disposalSuccess: 0.98, collisionMultiplier: 0.55, largeObjectRemoval: 0.0008, largeDecay: 0.0012, mediumDecay: 0.00065, smallDecay: 0.0018 } }
 ]);
 
 function rng(seed) {
@@ -41,7 +41,7 @@ function runOne(config, activeStart, years, seed) {
     const expectedEvents = Math.max(0, large * 0.000035 * a.collisionMultiplier);
     const events = Math.max(0, Math.round(expectedEvents * (0.65 + random()*0.7)));
     active = Math.max(0, active + newActive);
-    large = Math.max(0, large + newActive*0.075 + failedDisposals*0.04 + events*18 - large*a.largeDecay - large*a.activeRemoval);
+    large = Math.max(0, large + newActive*0.075 + failedDisposals*0.04 + events*18 - large*a.largeDecay - large*a.largeObjectRemoval);
     medium = Math.max(0, medium + events*320 - medium*a.mediumDecay);
     small = Math.max(0, small + events*24000 - small*a.smallDecay);
     points.push({ year, active, large, medium, small, events });
