@@ -158,7 +158,7 @@
         <section class="panel forecast-panel">
           <div class="forecast-head"><div><span class="section-index">05 / СЦЕНАРНОЕ МОДЕЛИРОВАНИЕ</span><h2>Как может измениться орбитальная среда за 100 лет?</h2><p class="panel-description">Три сценария, годовой шаг и 100 повторов Монте-Карло на каждый сценарий. График показывает медиану и полупрозрачную область 10–90%; таблица содержит медиану и диапазон для контрольных лет.</p></div></div>
           <div class="forecast-actions">
-            <button class="primary-button" id="runForecastButton">Рассчитать 100-летние сценарии</button>
+            <button class="primary-button" id="runForecastButton">Рассчитать 100-летние сценарии</button><button class="secondary-button" id="exportForecastButton" disabled>Скачать прогноз CSV</button>
             <select class="forecast-select" id="forecastMetric" aria-label="Показатель графика"><option value="large">Объекты более 10 см</option><option value="medium">Объекты 1–10 см</option><option value="small">Объекты 1 мм–1 см</option><option value="active">Действующие спутники</option></select>
             <div class="forecast-checks"><label><input type="checkbox" data-scenario value="current" checked> Текущий</label><label><input type="checkbox" data-scenario value="negative" checked> Негативный</label><label><input type="checkbox" data-scenario value="optimistic" checked> Оптимистичный</label></div>
           </div>
