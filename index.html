@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#070b18">
+  <meta name="description" content="Интерактивная образовательная модель загрязнения околоземного пространства и синдрома Кесслера.">
+  <title>Kessler Simulator — моделирование околоземной орбиты</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./assets/css/style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.169.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.169.0/examples/jsm/"}}
+  </script>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="Kessler Simulator — главная">
+        <span class="brand-mark"><span></span><span></span><span></span></span>
+        <span><strong>KESSLER</strong><small>ORBITAL LAB / 01</small></span>
+      </a>
+      <div class="topbar-center"><span class="live-dot"></span><span>ИНТЕРАКТИВНАЯ МОДЕЛЬ</span><span class="topbar-divider"></span><span class="model-tag">EDUCATIONAL SIMULATION</span></div>
+      <button class="icon-button" id="aboutButton" title="О модели" aria-label="О модели">i</button>
+    </header>
+
+    <main>
+      <section class="hero-row">
+        <div><p class="eyebrow">EARTH ORBIT / RESEARCH CONSOLE</p><h1>Будущее орбиты<br><em>в твоих руках.</em></h1></div>
+        <p class="hero-copy">Исследуй, как столкновения создают новые обломки, и проверь, какие меры помогают снизить риск каскадного роста космического мусора.</p>
+      </section>
+
+      <section class="dashboard">
+        <div class="visual-panel panel">
+          <div class="panel-heading">
+            <div><span class="section-index">01 / ВИЗУАЛИЗАЦИЯ</span><h2>Околоземное пространство</h2></div>
+            <div class="view-status"><span class="live-dot"></span><span id="runStatus">ПАУЗА</span></div>
+          </div>
+          <div class="scene-wrap" id="sceneWrap">
+            <div id="scene" aria-label="Трёхмерная модель Земли и объектов на орбите"></div>
+            <div class="scene-overlay scene-overlay-top"><span class="coord">ORBITAL VIEW / 3D</span><span class="coord" id="simClock">T+ 00:00</span></div>
+            <div class="scene-overlay scene-overlay-bottom"><span><i class="legend-dot satellite-dot"></i> Спутники</span><span><i class="legend-dot debris-dot"></i> Обломки</span><span><i class="legend-dot danger-dot"></i> Опасные сближения</span></div>
+            <div class="scene-hint" id="sceneHint">Перетаскивай, чтобы вращать · Колёсико — масштаб</div>
+            <div class="scene-loading" id="sceneLoading">ИНИЦИАЛИЗАЦИЯ ОРБИТАЛЬНОЙ СЦЕНЫ…</div>
+          </div>
+          <div class="transport-bar">
+            <div class="transport-actions">
+              <button class="primary-button" id="playButton"><span class="play-icon">▶</span> Запустить</button>
+              <button class="square-button" id="stepButton" title="Один шаг">↦</button>
+              <button class="square-button" id="resetButton" title="Сбросить">↺</button>
+            </div>
+            <div class="speed-control"><label for="speedSelect">СКОРОСТЬ</label><select id="speedSelect"><option value="0.5">×0.5</option><option value="1" selected>×1</option><option value="2">×2</option><option value="4">×4</option></select></div>
+            <div class="elapsed"><span>ВРЕМЯ МОДЕЛИ</span><strong id="elapsedTime">00:00</strong></div>
+          </div>
+        </div>
+
+        <aside class="side-column">
+          <section class="panel metrics-panel">
+            <div class="panel-heading compact"><div><span class="section-index">02 / МОНИТОРИНГ</span><h2>Показатели модели</h2></div><span class="tiny-live">LIVE</span></div>
+            <div class="metric-grid">
+              <div class="metric-card"><span>ОБЪЕКТЫ НА ОРБИТЕ</span><strong id="objectCount">48</strong><small>спутники + обломки</small></div>
+              <div class="metric-card"><span>ФРАГМЕНТЫ</span><strong id="debrisCount">30</strong><small>модельные объекты</small></div>
+              <div class="metric-card"><span>СТОЛКНОВЕНИЯ</span><strong id="collisionCount">0</strong><small>за эксперимент</small></div>
+              <div class="metric-card"><span>РИСК СБЛИЖЕНИЙ</span><strong id="riskValue">НИЗКИЙ</strong><small id="riskCaption">по условиям модели</small></div>
+            </div>
+            <div class="risk-track"><div id="riskBar"></div></div>
+          </section>
+
+          <section class="panel experiment-panel">
+            <div class="panel-heading compact"><div><span class="section-index">03 / ЭКСПЕРИМЕНТ</span><h2>Условия среды</h2></div></div>
+            <div class="field-group"><div class="field-label"><label for="satelliteInput">Действующие спутники</label><output id="satelliteOutput">18</output></div><input id="satelliteInput" type="range" min="5" max="60" value="18"></div>
+            <div class="field-group"><div class="field-label"><label for="debrisInput">Начальные обломки</label><output id="debrisOutput">30</output></div><input id="debrisInput" type="range" min="0" max="120" value="30"></div>
+            <div class="field-group"><div class="field-label"><label for="collisionInput">Вероятность фрагментации</label><output id="collisionOutput">35%</output></div><input id="collisionInput" type="range" min="5" max="90" value="35"></div>
+            <div class="field-actions"><button class="secondary-button" id="applyButton">Применить условия</button><button class="text-button" id="randomButton">Случайный сценарий ↗</button></div>
+          </section>
+
+          <section class="panel prevention-panel">
+            <div class="panel-heading compact"><div><span class="section-index">04 / ВМЕШАТЕЛЬСТВО</span><h2>Снизить риск</h2></div></div>
+            <p class="panel-description">Проверь, как профилактические меры меняют развитие модели.</p>
+            <label class="toggle-row"><span><strong>Удаление крупных объектов</strong><small>Условное удаление части обломков</small></span><input type="checkbox" id="removeToggle"><i></i></label>
+            <label class="toggle-row"><span><strong>Сведение спутников</strong><small>Снижение числа объектов-спутников</small></span><input type="checkbox" id="deorbitToggle"><i></i></label>
+            <label class="toggle-row"><span><strong>Предотвращение фрагментации</strong><small>Снижение вероятности новых обломков</small></span><input type="checkbox" id="mitigationToggle"><i></i></label>
+            <button class="outline-button" id="compareButton">Сравнить сценарии</button>
+          </section>
+        </aside>
+      </section>
+
+      <section class="lower-grid">
+        <section class="panel chart-panel"><div class="panel-heading compact"><div><span class="section-index">05 / ДИНАМИКА</span><h2>Изменение числа объектов</h2></div><span class="chart-unit">ОБЪЕКТЫ / ШАГИ МОДЕЛИ</span></div><canvas id="historyChart" height="150" aria-label="График изменения количества объектов"></canvas><div class="chart-legend"><span><i class="legend-line total-line"></i> Всего объектов</span><span><i class="legend-line debris-line"></i> Обломки</span></div></section>
+        <section class="panel log-panel"><div class="panel-heading compact"><div><span class="section-index">06 / ЖУРНАЛ</span><h2>События эксперимента</h2></div><button class="text-button" id="clearLogButton">Очистить</button></div><div class="event-list" id="eventList" aria-live="polite"><div class="empty-event">Ожидание запуска модели…</div></div></section>
+      </section>
+
+      <footer class="footer"><span>KESSLER SIMULATOR <b>·</b> EDUCATIONAL PROJECT</span><span>УПРОЩЁННАЯ МОДЕЛЬ · НЕ ЯВЛЯЕТСЯ ПРОГНОЗОМ РЕАЛЬНЫХ ОРБИТ</span></footer>
+    </main>
+  </div>
+
+  <dialog id="aboutDialog" class="about-dialog"><form method="dialog"><button class="dialog-close" aria-label="Закрыть">×</button></form><p class="eyebrow">ABOUT THE MODEL</p><h2>Что показывает симулятор?</h2><p>Kessler Simulator — учебная модель, иллюстрирующая принцип каскадного образования космического мусора. В реальности столкновения зависят от орбит, скоростей, размеров, масс и множества других факторов. Здесь эти процессы намеренно упрощены, чтобы наглядно исследовать причинно-следственные связи.</p><p>Показатели и сценарии генерируются внутри приложения и не являются данными систем наблюдения за космосом или точным прогнозом.</p><button class="primary-button dialog-ok">Понятно</button></dialog>
+  <script type="module" src="./assets/js/main.js"></script>
+</body>
+</html>
