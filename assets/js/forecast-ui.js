@@ -59,12 +59,11 @@ function renderAssumptions(){
 export function initForecast(){
   const button=document.querySelector("#runForecastButton");if(button.dataset.bound)return;button.dataset.bound="1";
   button.addEventListener("click",()=>{
-    const active=Number(document.querySelector("#realActive").dataset.value)||11300;
     button.disabled=true;button.textContent="РАСЧЁТ 300 СЕРИЙ…";
     window.setTimeout(()=>{
-      results=runCenturyProjection({activePayloads:active,years:100,runs:100,seed:20261226});
+      results=runCenturyProjection({years:100,runs:100,seed:20261226});
       renderTable();renderAssumptions();drawChart();
-      document.querySelector("#forecastStatus").textContent="Готово: 100 лет · 100 повторов на сценарий · медиана и диапазон 10–90%.";
+      document.querySelector("#forecastStatus").textContent="Готово: 100 лет · 100 повторов на сценарий · базовая популяция ESA MASTER-8 (февраль 2026) · медиана и диапазон 10–90%.";
       const exportButton=document.querySelector("#exportForecastButton");if(exportButton)exportButton.disabled=false;
       button.disabled=false;button.textContent="Пересчитать 100-летние сценарии";
     },30);
