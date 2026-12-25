@@ -199,6 +199,8 @@ export class RealOrbitApp {
       if(this.destroyedIds.has(r.id)){this.positions[o]=this.positions[o+1]=this.positions[o+2]=0;return;}
       const state=this.getEciState(r,now);
       if(!state?.position){this.positions[o]=this.positions[o+1]=this.positions[o+2]=0;return;}
+      r.previousEciPosition=r.currentEciPosition||state.position;
+      r.currentEciPosition={...state.position};
       const p=this.toScenePosition(state.position,gmst);
       this.positions[o]=p.x;this.positions[o+1]=p.y;this.positions[o+2]=p.z;valid++;
       if(r===this.selectedRecord){this.selectionMarker.position.copy(p);this.selectionMarker.visible=true;}
@@ -207,7 +209,9 @@ export class RealOrbitApp {
     this.points.geometry.computeBoundingSphere();
     const visible=[];
     this.scenarioObjects.forEach(object=>{
-      object.currentState=this.getScenarioState(object,now);
+      const nextState=this.getScenarioState(object,now);
+      object.previousPosition=object.currentState?.position||object.previousPosition||nextState.position;
+      object.currentState=nextState;
       const p=this.toScenePosition(object.currentState.position,gmst);
       visible.push(p.x,p.y,p.z);
     });
@@ -269,7 +273,7 @@ export class RealOrbitApp {
     const state=this.getEciState(target,this.simulationTime);if(!state)return;
     const direction=unitV(state.velocity);
     const initialState={position:addV(state.position,mulV(direction,30)),velocity:addV(state.velocity,mulV(direction,-speedMps/1000))};
-    this.scenarioObjects.push({kind:"asteroid",name:"Сценарный астероид",targetId:target.id,initialState,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:1000,previousPosition:{...initialState.position},previousTargetPosition:{...state.position}});
+    this.scenarioObjects.push({id:"AST-"+Date.now(),kind:"asteroid",name:"Сценарный астероид",targetId:target.id,initialState,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:1000,previousPosition:{...initialState.position},previousTargetPosition:{...state.position}});
     this.logEvent("Создан сценарный астероид. Он движется к "+target.name+"; скорость сближения "+speedMps+" м/с.");
     this.updatePositions();
   }
@@ -289,33 +293,49 @@ export class RealOrbitApp {
       const z=2*((i+0.5)/count)-1,angle=i*2.399963229728653,rad=Math.sqrt(1-z*z);
       const dir={x:rad*Math.cos(angle),y:rad*Math.sin(angle),z};
       const dv=(4+((i*37+seed%97)%77))/1000;
-      const state={position:addV(pos,mulV(dir,0.015+(i%7)*0.004)),velocity:addV(velocity,mulV(dir,dv))};
-      this.scenarioObjects.push({kind:"fragment",name:"Фрагмент "+(this.fragmentTotal+i+1),initialState:state,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:Math.max(0.05,20/(i+1))});
+      const state={position:addV(pos,mulV(dir,0.08+(i%7)*0.015)),velocity:addV(velocity,mulV(dir,dv))};
+      this.scenarioObjects.push({id:"FRAG-"+(this.fragmentTotal+i+1),kind:"fragment",name:"Фрагмент "+(this.fragmentTotal+i+1),initialState:state,epoch:new Date(this.simulationTime),cacheState:null,cacheSeconds:0,mass:Math.max(0.05,20/(i+1))});
     }
     this.fragmentTotal+=count;
     this.logEvent(label+": "+a.name+" × "+b.name+". Создано "+count+" модельных фрагментов.");
     this.updatePositions();
   }
   checkScenarioCollisions() {
-    const asteroids=this.scenarioObjects.filter(o=>o.kind==="asteroid"&&!o.collided);
-    asteroids.forEach(asteroid=>{
-      const target=this.records.find(r=>r.id===asteroid.targetId);
-      if(!target||this.destroyedIds.has(target.id))return;
-      const targetState=this.getEciState(target,this.simulationTime);if(!targetState)return;
-      const rel0=subV(asteroid.previousPosition||asteroid.currentState.position,asteroid.previousTargetPosition||targetState.position);
-      const rel1=subV(asteroid.currentState.position,targetState.position),segment=subV(rel1,rel0);
-      const denom=segment.x**2+segment.y**2+segment.z**2;
-      const t=denom?Math.max(0,Math.min(1,-(rel0.x*segment.x+rel0.y*segment.y+rel0.z*segment.z)/denom)):0;
-      const closest=addV(rel0,mulV(segment,t));
-      const prevTarget=asteroid.previousTargetPosition||targetState.position;
-      asteroid.previousPosition={...asteroid.currentState.position};asteroid.previousTargetPosition={...targetState.position};
-      if(normV(closest)<0.02){
-        const impact=addV(prevTarget,mulV(subV(targetState.position,prevTarget),t));
-        asteroid.collided=true;
-        const synthetic={id:"AST-"+Date.now(),name:asteroid.name,currentState:asteroid.currentState};
-        this.triggerCollision(target,synthetic,impact,"Столкновение астероида");
+    const thresholdKm=0.025;
+    const closestOnSegment=(r0,r1)=>{
+      const d=subV(r1,r0),den=d.x*d.x+d.y*d.y+d.z*d.z;
+      const t=den?Math.max(0,Math.min(1,-(r0.x*d.x+r0.y*d.y+r0.z*d.z)/den)):0;
+      return {distance:normV(addV(r0,mulV(d,t))),t};
+    };
+    for(const object of [...this.scenarioObjects]){
+      if(!object.currentState)continue;
+      for(const record of this.records){
+        if(this.destroyedIds.has(record.id)||!record.currentEciPosition)continue;
+        const start=subV(object.previousPosition||object.currentState.position,record.previousEciPosition||record.currentEciPosition);
+        const end=subV(object.currentState.position,record.currentEciPosition);
+        const closest=closestOnSegment(start,end);
+        if(closest.distance<thresholdKm){
+          const impact=addV(record.previousEciPosition||record.currentEciPosition,mulV(subV(record.currentEciPosition,record.previousEciPosition||record.currentEciPosition),closest.t));
+          this.triggerCollision(record,object,impact,object.kind==="asteroid"?"Столкновение астероида":"Вторичное столкновение фрагмента");
+          return;
+        }
       }
-    });
+    }
+    const objects=this.scenarioObjects;
+    for(let i=0;i<objects.length;i++){
+      for(let j=i+1;j<objects.length;j++){
+        const a=objects[i],b=objects[j];
+        if(!a.currentState||!b.currentState)continue;
+        const start=subV(a.previousPosition||a.currentState.position,b.previousPosition||b.currentState.position);
+        const end=subV(a.currentState.position,b.currentState.position);
+        const closest=closestOnSegment(start,end);
+        if(closest.distance<thresholdKm){
+          const impact=mulV(addV(a.currentState.position,b.currentState.position),0.5);
+          this.triggerCollision(a,b,impact,"Столкновение сценарных фрагментов");
+          return;
+        }
+      }
+    }
   }
   updateLabCounters() {
     const el=id=>document.getElementById(id);
