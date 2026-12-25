@@ -6,7 +6,7 @@ const $ = (s) => document.querySelector(s);
 const ER_KM = 6371;
 const ER_SCENE = 2.15;
 const DATA_URL = "./data/catalog.json";
-const TEXTURE_URL = "https://eoimages.gsfc.nasa.gov/images/imagerecords/74000/74218/world.topo.bathy.200401.3x5400x2700.jpg";
+const TEXTURE_URL = "https://assets.science.nasa.gov/content/dam/science/esd/eo/images/bmng/bmng-base/january/world.200401.3x5400x2700.jpg";
 const fmt = (n) => new Intl.NumberFormat("ru-RU", { maximumFractionDigits: 0 }).format(Math.round(n));
 const num = (v) => Number.isFinite(Number(v)) ? Number(v) : null;
 
