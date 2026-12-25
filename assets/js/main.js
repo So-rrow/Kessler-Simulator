@@ -159,7 +159,7 @@ function exportResearchResults() {
   link.href = url;
   link.download = "kessler-simulator-research.csv";
   link.click();
-  URL.revokeObjectURL(url);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 function animationFrame(timestamp) {
