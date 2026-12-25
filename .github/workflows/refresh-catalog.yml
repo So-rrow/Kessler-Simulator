@@ -1,6 +1,11 @@
 name: Refresh orbital catalog
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - "scripts/build_catalog.py"
+      - ".github/workflows/refresh-catalog.yml"
   schedule:
     - cron: "17 3 * * *"
   workflow_dispatch:
