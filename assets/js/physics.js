@@ -7,7 +7,7 @@ export function estimateRisk(satellites, debris) {
 
 export function collisionProbability(state, fragmentationPercent, mitigation) {
   const density = state.satellites + state.debris * 0.72;
-  const base = Math.min(0.34, density / 520);
+  const base = Math.min(0.34, density / 2000);
   const protection = mitigation ? 0.48 : 1;
   return Math.max(0.002, base * (fragmentationPercent / 35) * protection);
 }
