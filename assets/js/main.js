@@ -109,14 +109,13 @@ function randomScenario() {
 }
 
 function compare() {
+  // Сравнение выполняется на копии состояния: кнопка не меняет сам эксперимент.
   const protections = readProtections();
-  const intervention = applyProtections(model, protections);
-  model = intervention.state;
-  const result = compareScenario(model, baseline);
-  renderState();
+  const intervention = applyProtections({ ...model }, protections);
+  const result = compareScenario(intervention.state, baseline);
   const prefix = result.improved ? "ПОЛОЖИТЕЛЬНЫЙ РЕЗУЛЬТАТ" : "РЕЗУЛЬТАТ СРАВНЕНИЯ";
   addEvent(`${prefix}: ${result.message}`, result.improved ? "normal" : "warning");
-  if (intervention.removed) addEvent(`Условно удалено обломков: ${intervention.removed}.`);
+  if (intervention.removed) addEvent(`В сценарии сравнения условно удалено обломков: ${intervention.removed}.`);
   $("#compareButton").textContent = `Риск: ${Math.round(result.baselineRisk)} → ${Math.round(result.currentRisk)}`;
   window.setTimeout(() => { $("#compareButton").textContent = "Сравнить сценарии"; }, 4000);
 }
